@@ -1,44 +1,41 @@
-import { useEffect, useState } from "react";
+import { CloudUpload, FileText, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Breadcrumb from "../components/Breadcrumb.jsx";
+import { fileTypeMeta } from "../components/ui/Badge.jsx";
+import Button from "../components/ui/Button.jsx";
+import { useFeedback } from "../components/ui/Feedback.jsx";
+import { Alert, Field, inputClass, selectClass } from "../components/ui/Field.jsx";
+import { PageHeader } from "../components/ui/States.jsx";
+import { cx } from "../components/ui/cx.js";
+import { formatBytes } from "../components/files/fileUtils.js";
+import { useAcademic } from "../context/AcademicContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-import { getSubjects, uploadFile } from "../services/api.js";
+import { uploadFile } from "../services/api.js";
 
-const fileTypes = [
-  { label: "Notes", value: "notes" },
-  { label: "Assignment", value: "assignment" },
-  { label: "Test Paper", value: "test-paper" },
-  { label: "Syllabus", value: "syllabus" },
-];
 const maxFileSize = 10 * 1024 * 1024;
+const allowedTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
+
+function titleFromFilename(name) {
+  return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+}
 
 export default function UploadPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  const { toast } = useFeedback();
+  const { subjects, isLoadingSubjects, subjectError } = useAcademic();
   const [searchParams, setSearchParams] = useSearchParams();
   const subjectId = searchParams.get("subjectId") ?? "";
-  const [subjects, setSubjects] = useState([]);
   const [title, setTitle] = useState("");
   const [fileType, setFileType] = useState("notes");
   const [file, setFile] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    async function loadSubjects() {
-      try {
-        setError("");
-        const data = await getSubjects();
-        setSubjects(data);
-      } catch (loadError) {
-        console.error("Failed to fetch subjects", loadError);
-        setError("Could not load subject details for upload.");
-      }
-    }
-
-    loadSubjects();
-  }, []);
+  const inputRef = useRef(null);
+  const isTrusted = currentUser?.uploadPrivilege === "trusted";
+  const isSubmitting = progress !== null;
 
   const selectedSubject = subjects.find((subject) => subject.id === subjectId);
   const subjectsBySemester = Array.from(
@@ -49,97 +46,145 @@ export default function UploadPage() {
     }, new Map()),
   )
     .sort(([a], [b]) => a - b)
-    .map(([number, items]) => [number, items.sort((a, b) => a.subjectCode.localeCompare(b.subjectCode))]);
+    .map(([number, items]) => [number, [...items].sort((a, b) => a.subjectCode.localeCompare(b.subjectCode))]);
 
   function handleSubjectChange(nextSubjectId) {
     setSearchParams(nextSubjectId ? { subjectId: nextSubjectId } : {}, { replace: true });
   }
 
+  function chooseFile(nextFile) {
+    if (!nextFile) {
+      return;
+    }
+    if (!allowedTypes.has(nextFile.type)) {
+      setError("Only PDF, PNG and JPG files can be uploaded.");
+      return;
+    }
+    if (nextFile.size > maxFileSize) {
+      setError("That file is too large. The limit is 10 MB.");
+      return;
+    }
+    setError("");
+    setFile(nextFile);
+    setTitle((current) => current || titleFromFilename(nextFile.name));
+  }
+
+  function handleDrop(event) {
+    event.preventDefault();
+    setIsDragging(false);
+    chooseFile(event.dataTransfer.files?.[0]);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
-    setSuccessMessage("");
 
     if (!subjectId) {
       setError("Choose a subject before uploading.");
       return;
     }
-
-    if (!file || !title || !fileType) {
-      setError("Please fill title, category, and choose a file.");
-      return;
-    }
-
-    if (file.size > maxFileSize) {
-      setError("File too large (max 10MB)");
+    if (!file || !title.trim()) {
+      setError("Add a title and choose a file.");
       return;
     }
 
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("title", title);
+    formData.append("title", title.trim());
     formData.append("subjectId", subjectId);
     formData.append("fileType", fileType);
 
     try {
-      setIsSubmitting(true);
-      await uploadFile(formData);
-      setSuccessMessage("File uploaded successfully.");
-      setTitle("");
-      setFile(null);
-      sessionStorage.setItem("uploadSuccessMessage", "File uploaded successfully.");
-      window.setTimeout(() => {
-        navigate(`/subjects/${subjectId}`);
-      }, 800);
+      setProgress(0);
+      await uploadFile(formData, { onProgress: setProgress });
+      toast(isTrusted ? "File uploaded and live." : "File uploaded. It will appear once a moderator approves it.");
+      navigate(`/subjects/${subjectId}`);
     } catch (uploadError) {
       console.error("Upload failed", uploadError);
       setError(uploadError.response?.data?.message ?? "Upload failed. Please try again.");
-    } finally {
-      setIsSubmitting(false);
+      setProgress(null);
     }
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-2xl">
       <Breadcrumb items={[{ label: "Upload" }]} />
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold">Upload file</h1>
-        <p className="mt-1 text-sm text-muted">
-          {selectedSubject
-            ? `Upload to ${selectedSubject.subjectCode} — ${selectedSubject.subjectName}`
-            : "Choose a subject, then add your file"}
-        </p>
-      </div>
+      <PageHeader
+        title="Upload a file"
+        description={
+          selectedSubject
+            ? `To ${selectedSubject.subjectCode} — ${selectedSubject.subjectName}`
+            : "Share notes, assignments, test papers or syllabi with your class."
+        }
+      />
 
-      {error ? <p className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-      {successMessage ? (
-        <p className="mb-3 rounded border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {successMessage}
-        </p>
-      ) : null}
-      <p className={[
-          "mb-3 rounded border p-3 text-sm",
-          currentUser?.uploadPrivilege === "trusted"
-            ? "border-line bg-surface text-muted"
-            : "border-amber-200 bg-amber-50 text-amber-800",
-        ].join(" ")}>
-          {currentUser?.uploadPrivilege === "trusted"
-            ? "Uploads go live instantly"
-            : "Your account is restricted. This file can still be uploaded, but it will need moderator approval before other students can see it."}
-      </p>
+      <form className="space-y-5 rounded-xl border border-line bg-canvas p-5 shadow-card sm:p-6" onSubmit={handleSubmit}>
+        {error || subjectError ? <Alert>{error || subjectError}</Alert> : null}
+        {!isTrusted ? (
+          <Alert tone="warning">
+            New uploads from your account are reviewed by a moderator before other students can see them.
+          </Alert>
+        ) : null}
 
-      <form className="space-y-4 rounded border border-line bg-white p-4" onSubmit={handleSubmit}>
-        <div>
-          <label className="mb-1 block text-sm font-medium" htmlFor="subject">
-            Subject
-          </label>
+        <div
+          className={cx(
+            "relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
+            isDragging ? "border-brand-500 bg-brand-50" : "border-line bg-surface/60 hover:border-brand-300",
+          )}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+        >
+          {file ? (
+            <div className="flex w-full items-center gap-3 text-left">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-ink">{file.name}</p>
+                <p className="text-xs text-muted">{formatBytes(file.size)}</p>
+              </div>
+              {!isSubmitting ? (
+                <Button variant="ghost" size="sm" onClick={() => setFile(null)} aria-label="Remove file">
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <CloudUpload className="h-8 w-8 text-brand-500" aria-hidden="true" />
+              <p className="mt-2 text-sm font-medium text-ink">Drag a file here, or</p>
+              <Button className="mt-2" variant="secondary" size="sm" onClick={() => inputRef.current?.click()}>
+                Choose a file
+              </Button>
+              <p className="mt-2 text-xs text-muted">PDF, PNG or JPG, up to 10 MB</p>
+            </>
+          )}
+          <input
+            ref={inputRef}
+            id="file"
+            className="sr-only"
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            onChange={(event) => {
+              chooseFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </div>
+
+        <Field label="Subject" htmlFor="subject">
           <select
             id="subject"
-            className="h-10 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-blue-600"
+            className={selectClass}
             value={subjectId}
+            disabled={isLoadingSubjects}
             onChange={(event) => handleSubjectChange(event.target.value)}
           >
-            <option value="">Select a subject</option>
+            <option value="">{isLoadingSubjects ? "Loading subjects…" : "Select a subject"}</option>
             {subjectsBySemester.map(([number, items]) => (
               <optgroup key={number} label={number ? `Semester ${number}` : "Other"}>
                 {items.map((subject) => (
@@ -150,72 +195,46 @@ export default function UploadPage() {
               </optgroup>
             ))}
           </select>
+        </Field>
+
+        <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
+          <Field label="Title" htmlFor="title">
+            <input
+              id="title"
+              className={inputClass}
+              placeholder="Unit 2 transaction management notes"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </Field>
+          <Field label="Category" htmlFor="type">
+            <select id="type" className={selectClass} value={fileType} onChange={(event) => setFileType(event.target.value)}>
+              {Object.entries(fileTypeMeta).map(([value, { label }]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium" htmlFor="title">
-            Title
-          </label>
-          <input
-            id="title"
-            className="h-10 w-full rounded border border-line px-3 text-sm outline-none focus:border-blue-600"
-            placeholder="Unit 2 transaction management notes"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </div>
+        {isSubmitting ? (
+          <div className="space-y-1.5" role="status">
+            <div className="h-2 overflow-hidden rounded-full bg-brand-100">
+              <div className="h-full rounded-full bg-brand-600 transition-[width]" style={{ width: `${progress}%` }} />
+            </div>
+            <p className="text-xs text-muted">{progress < 100 ? `Uploading… ${progress}%` : "Processing…"}</p>
+          </div>
+        ) : null}
 
-        <div>
-          <label className="mb-1 block text-sm font-medium" htmlFor="type">
-            Category
-          </label>
-          <select
-            id="type"
-            className="h-10 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-blue-600"
-            value={fileType}
-            onChange={(event) => setFileType(event.target.value)}
-          >
-            {fileTypes.map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium" htmlFor="file">
-            File
-          </label>
-          <input
-            id="file"
-            className="block w-full rounded border border-line p-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-surface file:px-3 file:py-2 file:text-sm"
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-            key={successMessage}
-            onChange={(event) => {
-              const nextFile = event.target.files?.[0] ?? null;
-              if (nextFile && nextFile.size > maxFileSize) {
-                setError("File too large (max 10MB)");
-                setFile(null);
-                event.target.value = "";
-                return;
-              }
-              setError("");
-              setFile(nextFile);
-            }}
-          />
-          <p className="mt-1 text-xs text-muted">PDF, PNG or JPG files up to 10MB.</p>
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-line pt-4">
-          <button
-            className="h-9 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
-            type="submit"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "Uploading..." : "Upload"}
-          </button>
+        <div className="flex justify-end gap-2 border-t border-line pt-5">
+          <Button variant="secondary" onClick={() => navigate(-1)} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            <CloudUpload className="h-4 w-4" aria-hidden="true" />
+            {isSubmitting ? "Uploading…" : "Upload"}
+          </Button>
         </div>
       </form>
     </div>

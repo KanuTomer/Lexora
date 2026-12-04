@@ -99,8 +99,12 @@ export async function searchFiles(params = {}) {
   return response.data;
 }
 
-export async function uploadFile(formData) {
-  const response = await api.post("/files/upload", formData);
+export async function uploadFile(formData, { onProgress } = {}) {
+  const response = await api.post("/files/upload", formData, {
+    onUploadProgress: onProgress
+      ? (event) => event.total && onProgress(Math.round((event.loaded / event.total) * 100))
+      : undefined,
+  });
   return response.data.data;
 }
 

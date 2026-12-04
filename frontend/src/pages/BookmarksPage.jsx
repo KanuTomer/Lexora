@@ -1,5 +1,7 @@
 import Breadcrumb from "../components/Breadcrumb.jsx";
-import FileList from "../components/FileList.jsx";
+import FileList from "../components/files/FileList.jsx";
+import { Alert } from "../components/ui/Field.jsx";
+import { ListSkeleton, PageHeader } from "../components/ui/States.jsx";
 import { useBookmarks } from "../hooks/useBookmarks.js";
 import { deleteFile, updateFile } from "../services/api.js";
 
@@ -27,14 +29,11 @@ export default function BookmarksPage() {
   return (
     <div>
       <Breadcrumb items={[{ label: "Bookmarks" }]} />
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold">Bookmarks</h1>
-        <p className="mt-1 text-sm text-muted">Files saved from your current Lexora session.</p>
-      </div>
+      <PageHeader title="Bookmarks" description="Files you have starred, in one place." />
 
-      {bookmarkError ? <p className="mb-3 text-sm text-red-600">{bookmarkError}</p> : null}
+      {bookmarkError ? <Alert className="mb-4">{bookmarkError}</Alert> : null}
       {isLoadingBookmarks ? (
-        <div className="rounded border border-line p-6 text-sm text-muted">Loading files...</div>
+        <ListSkeleton />
       ) : (
         <FileList
           bookmarkedIds={bookmarkedIds}
@@ -42,6 +41,7 @@ export default function BookmarksPage() {
           onUpdateFile={handleUpdateFile}
           onDeleteFile={handleDeleteFile}
           onToggleBookmark={toggleBookmark}
+          emptyMessage="Star a file from any list to keep it here."
         />
       )}
     </div>

@@ -1,22 +1,50 @@
+@import "@fontsource-variable/inter";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens, as RGB channels so Tailwind's opacity modifiers work. The brand
+   violet (800, #4b1d9e) is the landing page colour; 700 is the default action colour. */
 :root {
-  color: #202124;
-  background: #ffffff;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+  --color-brand-50: 246 242 255;
+  --color-brand-100: 237 230 255;
+  --color-brand-200: 220 205 255;
+  --color-brand-300: 193 166 253;
+  --color-brand-400: 160 117 248;
+  --color-brand-500: 127 70 240;
+  --color-brand-600: 104 41 222;
+  --color-brand-700: 86 31 190;
+  --color-brand-800: 75 29 158;
+  --color-brand-900: 59 25 122;
+  --color-brand-950: 37 13 82;
+
+  --color-ink: 29 25 40;
+  --color-muted: 96 91 110;
+  --color-line: 228 225 236;
+  --color-surface: 248 247 251;
+  --color-canvas: 255 255 255;
+
+  color-scheme: light;
 }
 
-body {
-  min-width: 320px;
-}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
+  body {
+    @apply min-w-[320px] bg-canvas font-sans text-ink antialiased;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-canvas;
+  }
 }

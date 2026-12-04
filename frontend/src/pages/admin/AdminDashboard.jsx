@@ -58,23 +58,23 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <Link className="rounded border border-line bg-white p-4 hover:bg-surface" to="/admin/users">Manage users</Link>
-        <Link className="rounded border border-line bg-white p-4 hover:bg-surface" to="/admin/colleges">Manage colleges</Link>
-        <Link className="rounded border border-line bg-white p-4 hover:bg-surface" to="/admin/subjects">Manage subjects</Link>
+        <Link className="rounded-lg border border-line bg-canvas p-4 hover:bg-surface" to="/admin/users">Manage users</Link>
+        <Link className="rounded-lg border border-line bg-canvas p-4 hover:bg-surface" to="/admin/colleges">Manage colleges</Link>
+        <Link className="rounded-lg border border-line bg-canvas p-4 hover:bg-surface" to="/admin/subjects">Manage subjects</Link>
       </div>
 
-      <form className="rounded border border-line bg-white p-4" onSubmit={handleImport}>
+      <form className="rounded-lg border border-line bg-canvas p-4" onSubmit={handleImport}>
         <h2 className="font-semibold">Bulk academic import</h2>
         <p className="mt-1 text-sm text-muted">Paste JSON to upsert one college, its courses, semesters, and subjects.</p>
-        {message ? <p className="mt-3 rounded border border-green-200 bg-green-50 p-3 text-sm text-green-700">{message}</p> : null}
-        {error ? <p className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+        {message ? <p className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">{message}</p> : null}
+        {error ? <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
         <textarea
-          className="mt-3 h-80 w-full rounded border border-line p-3 font-mono text-xs outline-none focus:border-blue-600"
+          className="mt-3 h-80 w-full rounded-lg border border-line p-3 font-mono text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
           value={jsonText}
           onChange={(event) => setJsonText(event.target.value)}
         />
         <button
-          className="mt-3 rounded border border-blue-700 bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+          className="mt-3 rounded-lg border border-brand-700 bg-brand-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
           type="submit"
           disabled={isSubmitting}
         >

@@ -33,14 +33,14 @@ export default function ModeratorsPage() {
         <p className="mt-1 text-sm text-muted">Contact your course moderators for upload reviews, stale files, and subject-level issues.</p>
       </div>
 
-      {error ? <p className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
 
       {isLoading ? (
-        <div className="rounded border border-line p-6 text-sm text-muted">Loading moderators...</div>
+        <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading moderators...</div>
       ) : moderators.length === 0 ? (
-        <div className="rounded border border-line p-6 text-sm text-muted">No moderators have been assigned to your course yet.</div>
+        <div className="rounded-lg border border-line p-6 text-sm text-muted">No moderators have been assigned to your course yet.</div>
       ) : (
-        <div className="overflow-hidden rounded border border-line bg-white">
+        <div className="overflow-hidden rounded-lg border border-line bg-canvas">
           <table className="w-full border-collapse text-left text-sm">
             <thead className="bg-surface text-xs uppercase text-muted">
               <tr>
@@ -62,7 +62,7 @@ export default function ModeratorsPage() {
                     </div>
                   </td>
                   <td className="px-3 py-3">
-                    <a className="text-blue-700 hover:underline" href={`mailto:${moderator.email}`}>{moderator.email}</a>
+                    <a className="text-brand-700 hover:underline" href={`mailto:${moderator.email}`}>{moderator.email}</a>
                   </td>
                   <td className="px-3 py-3 text-muted">{moderator.program?.name ?? "-"}</td>
                 </tr>

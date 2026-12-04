@@ -28,7 +28,7 @@ export default function Avatar({ user, size = "md", className = "" }) {
   if (avatarSrc) {
     return (
       <img
-        className={`${dimensions[size]} rounded-full border border-line object-cover bg-surface ${className}`}
+        className={`${dimensions[size]} rounded-full object-cover bg-surface ${className}`}
         src={avatarSrc}
         alt={user.name ?? "User avatar"}
         onError={() => setHasImageError(true)}
@@ -38,7 +38,7 @@ export default function Avatar({ user, size = "md", className = "" }) {
 
   return (
     <span
-      className={`${dimensions[size]} inline-flex items-center justify-center rounded-full border border-line bg-surface font-semibold text-muted ${className}`}
+      className={`${dimensions[size]} inline-flex items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-800 ${className}`}
       aria-hidden="true"
     >
       {initials}

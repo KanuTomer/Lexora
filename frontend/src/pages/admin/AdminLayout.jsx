@@ -21,7 +21,7 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-surface text-ink">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-line bg-white p-5 md:block">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-line bg-canvas p-5 md:block">
         <div className="text-3xl font-bold tracking-tight">lexora.</div>
         <p className="mt-2 text-xs uppercase tracking-wide text-muted">Admin tools</p>
         <nav className="mt-6 space-y-1">
@@ -31,8 +31,8 @@ export default function AdminLayout() {
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `block rounded px-3 py-2 text-sm font-medium ${
-                  isActive ? "bg-blue-700 text-white" : "text-ink hover:bg-surface"
+                `block rounded-lg px-3 py-2 text-sm font-medium ${
+                  isActive ? "bg-brand-700 text-white" : "text-ink hover:bg-surface"
                 }`
               }
             >
@@ -42,12 +42,12 @@ export default function AdminLayout() {
         </nav>
       </aside>
       <div className="md:pl-64">
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-line bg-white px-4 md:px-6">
+        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-line bg-canvas px-4 md:px-6">
           <div>
             <p className="text-sm font-semibold">Admin Panel</p>
             <p className="text-xs text-muted">{currentUser?.username ?? "admin"}</p>
           </div>
-          <button className="rounded border border-line px-3 py-2 text-sm hover:bg-surface" type="button" onClick={handleLogout}>
+          <button className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-surface" type="button" onClick={handleLogout}>
             Logout
           </button>
         </header>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Breadcrumb from "../components/Breadcrumb.jsx";
 import FileFilters from "../components/FileFilters.jsx";
-import FilePreviewModal from "../components/FilePreviewModal.jsx";
+import { FilePreviewModal } from "../components/files/FileModals.jsx";
 import FileSort from "../components/FileSort.jsx";
 import PaginationControls from "../components/PaginationControls.jsx";
 import {
@@ -125,10 +125,10 @@ export default function ModerationPanel() {
             <button
               key={tab.value}
               className={[
-                "h-9 rounded border px-3 text-sm font-medium",
+                "h-9 rounded-lg border px-3 text-sm font-medium",
                 activeQueue === tab.value
-                  ? "border-blue-700 bg-blue-700 text-white"
-                  : "border-line bg-white text-muted hover:bg-surface hover:text-ink",
+                  ? "border-brand-700 bg-brand-700 text-white"
+                  : "border-line bg-canvas text-muted hover:bg-surface hover:text-ink",
               ].join(" ")}
               type="button"
               onClick={() => setActiveQueue(tab.value)}
@@ -141,7 +141,7 @@ export default function ModerationPanel() {
           <label className="flex items-center gap-2 text-sm text-muted">
             Sort
             <select
-              className="h-9 rounded border border-line bg-white px-2 text-sm text-ink outline-none focus:border-blue-600"
+              className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               value={sortBy}
               onChange={(event) => setSortBy(event.target.value)}
             >
@@ -159,9 +159,9 @@ export default function ModerationPanel() {
 
       {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
       {isLoading ? (
-        <div className="rounded border border-line p-6 text-sm text-muted">Loading files...</div>
+        <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading files...</div>
       ) : activeQueue === "users" ? (
-        <div className="overflow-hidden rounded border border-line">
+        <div className="overflow-hidden rounded-lg border border-line">
           <table className="min-w-full divide-y divide-line text-sm">
             <thead className="bg-surface text-left text-xs uppercase text-muted">
               <tr>
@@ -172,7 +172,7 @@ export default function ModerationPanel() {
                 <th className="px-3 py-2 text-right font-semibold" aria-label="User actions"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line bg-white">
+            <tbody className="divide-y divide-line bg-canvas">
               {users.map((user) => (
                 <tr key={user.id} className="hover:bg-surface">
                   <td className="px-3 py-2 font-medium">{user.username}</td>
@@ -182,7 +182,7 @@ export default function ModerationPanel() {
                   <td className="px-3 py-2 text-right">
                     {user.role === "user" ? (
                       <button
-                        className="h-8 rounded border border-line bg-white px-3 text-sm font-medium hover:bg-surface"
+                        className="h-8 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface"
                         type="button"
                         onClick={() => handlePrivilegeToggle(user)}
                       >
@@ -198,9 +198,9 @@ export default function ModerationPanel() {
           </table>
         </div>
       ) : files.length === 0 ? (
-        <div className="rounded border border-dashed border-line p-6 text-sm text-muted">No files to review</div>
+        <div className="rounded-lg border border-dashed border-line p-6 text-sm text-muted">No files to review</div>
       ) : (
-        <div className="overflow-hidden rounded border border-line">
+        <div className="overflow-hidden rounded-lg border border-line">
           <table className="min-w-full divide-y divide-line text-sm">
             <thead className="bg-surface text-left text-xs uppercase text-muted">
               <tr>
@@ -210,24 +210,24 @@ export default function ModerationPanel() {
                 <th className="px-3 py-2 text-right font-semibold" aria-label="Moderation actions"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line bg-white">
+            <tbody className="divide-y divide-line bg-canvas">
               {files.map((file) => (
                 <tr key={file.id} className="hover:bg-surface">
                   <td className="px-3 py-2">
                     <button
-                      className="font-medium text-blue-700 hover:underline"
+                      className="font-medium text-brand-700 hover:underline"
                       type="button"
                       onClick={() => setPreviewFile(file)}
                     >
                       {file.title}
                     </button>
                     {file.status === "pending" ? (
-                      <span className="ml-2 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-700">
+                      <span className="ml-2 rounded-lg border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-700">
                         Pending review
                       </span>
                     ) : null}
                     {file.isStale ? (
-                      <span className="ml-2 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">
+                      <span className="ml-2 rounded-lg border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">
                         Stale
                       </span>
                     ) : null}
@@ -248,14 +248,14 @@ export default function ModerationPanel() {
                   <td className="px-3 py-2 text-right">
                     <div className="inline-flex gap-2">
                       <button
-                        className="h-8 rounded border border-line bg-white px-3 text-sm font-medium hover:bg-surface"
+                        className="h-8 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface"
                         type="button"
                         onClick={() => handleApprove(file.id)}
                       >
                         Approve
                       </button>
                       <button
-                        className="h-8 rounded border border-red-200 bg-white px-3 text-sm font-medium text-red-700 hover:bg-red-50"
+                        className="h-8 rounded-lg border border-red-200 bg-canvas px-3 text-sm font-medium text-red-700 hover:bg-red-50"
                         type="button"
                         onClick={() => handleDelete(file.id)}
                       >
@@ -263,7 +263,7 @@ export default function ModerationPanel() {
                       </button>
                       {activeQueue === "reported" ? (
                         <button
-                          className="h-8 rounded border border-line bg-white px-3 text-sm font-medium hover:bg-surface"
+                          className="h-8 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface"
                           type="button"
                           onClick={() => handleIgnore(file.id)}
                         >
@@ -272,7 +272,7 @@ export default function ModerationPanel() {
                       ) : null}
                       {activeQueue === "stale" ? (
                         <button
-                          className="h-8 rounded border border-line bg-white px-3 text-sm font-medium hover:bg-surface"
+                          className="h-8 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface"
                           type="button"
                           onClick={() => handleKeep(file.id)}
                         >
@@ -295,7 +295,11 @@ export default function ModerationPanel() {
           />
         </div>
       )}
-      <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
+      <FilePreviewModal
+        file={previewFile}
+        onClose={() => setPreviewFile(null)}
+        onOpen={(file) => window.open(file.fileUrl, "_blank", "noopener,noreferrer")}
+      />
     </div>
   );
 }

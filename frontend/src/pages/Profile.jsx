@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import Avatar from "../components/Avatar.jsx";
 import Breadcrumb from "../components/Breadcrumb.jsx";
 import FileFilters from "../components/FileFilters.jsx";
-import FileList from "../components/FileList.jsx";
+import FileList from "../components/files/FileList.jsx";
 import FileSort from "../components/FileSort.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useAcademic } from "../context/AcademicContext.jsx";
@@ -185,17 +185,17 @@ export default function Profile() {
   }
 
   if (isLoadingProfile) {
-    return <div className="rounded border border-line p-6 text-sm text-muted">Loading profile...</div>;
+    return <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading profile...</div>;
   }
 
   if (error && !profile) {
-    return <div className="rounded border border-red-200 bg-red-50 p-6 text-sm text-red-700">{error}</div>;
+    return <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">{error}</div>;
   }
 
   return (
     <div>
       <Breadcrumb items={[{ label: "Profile" }]} />
-      <section className="mb-5 rounded border border-line bg-white p-4">
+      <section className="mb-5 rounded-lg border border-line bg-canvas p-4">
         <div className="flex flex-wrap items-start gap-4">
           <label className={isOwnProfile ? "cursor-pointer" : ""}>
             <Avatar user={profile} size="lg" />
@@ -209,15 +209,15 @@ export default function Profile() {
             <div className="mt-1 flex flex-wrap items-center gap-2">
               {isOwnProfile ? <p className="text-sm text-muted">{profile?.email}</p> : null}
               {profile?.role === "moderator" ? (
-                <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
                   Moderator
                 </span>
               ) : null}
               {isOwnProfile && profile?.role === "user" ? (
                 <span className={[
-                  "rounded border px-2 py-0.5 text-xs font-medium",
+                  "rounded-lg border px-2 py-0.5 text-xs font-medium",
                   profile?.uploadPrivilege === "trusted"
-                    ? "border-blue-200 bg-blue-50 text-blue-700"
+                    ? "border-brand-200 bg-brand-50 text-brand-700"
                     : "border-amber-200 bg-amber-50 text-amber-700",
                 ].join(" ")}>
                   {profile?.uploadPrivilege === "trusted" ? "Trusted uploader" : "Restricted uploader"}
@@ -231,7 +231,7 @@ export default function Profile() {
           </div>
           {isOwnProfile ? (
             <button
-              className="h-9 rounded border border-line bg-white px-3 text-sm font-medium hover:bg-surface"
+              className="h-9 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface"
               type="button"
               onClick={() => {
                 setProfileSaveError("");
@@ -245,15 +245,15 @@ export default function Profile() {
       </section>
 
       <section className="mb-5 grid gap-3 sm:grid-cols-3">
-        <div className="rounded border border-line p-3">
+        <div className="rounded-lg border border-line p-3">
           <p className="text-xs uppercase text-muted">Uploads</p>
           <p className="mt-1 text-2xl font-semibold">{profile?.stats?.uploadsCount ?? 0}</p>
         </div>
-        <div className="rounded border border-line p-3">
+        <div className="rounded-lg border border-line p-3">
           <p className="text-xs uppercase text-muted">Downloads</p>
           <p className="mt-1 text-2xl font-semibold">{profile?.stats?.totalDownloads ?? 0}</p>
         </div>
-        <div className="rounded border border-line p-3">
+        <div className="rounded-lg border border-line p-3">
           <p className="text-xs uppercase text-muted">Bookmarks</p>
           <p className="mt-1 text-2xl font-semibold">{profile?.stats?.bookmarksCount ?? 0}</p>
         </div>
@@ -265,10 +265,10 @@ export default function Profile() {
             <button
               key={view}
               className={[
-                "h-9 rounded border px-3 text-sm font-medium capitalize",
+                "h-9 rounded-lg border px-3 text-sm font-medium capitalize",
                 activeView === view
-                  ? "border-blue-700 bg-blue-700 text-white"
-                  : "border-line bg-white text-muted hover:bg-surface hover:text-ink",
+                  ? "border-brand-700 bg-brand-700 text-white"
+                  : "border-line bg-canvas text-muted hover:bg-surface hover:text-ink",
               ].join(" ")}
               type="button"
               onClick={() => setActiveView(view)}
@@ -287,7 +287,7 @@ export default function Profile() {
           </div>
           {error || bookmarkError ? <p className="mb-3 text-sm text-red-600">{error || bookmarkError}</p> : null}
           {isLoadingFiles ? (
-            <div className="rounded border border-line p-6 text-sm text-muted">Loading files...</div>
+            <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading files...</div>
           ) : (
             <FileList
               bookmarkedIds={bookmarkedIds}
@@ -316,48 +316,48 @@ export default function Profile() {
           onToggleBookmark={toggleBookmark}
         />
       ) : (
-        <div className="rounded border border-dashed border-line p-6 text-sm text-muted">
+        <div className="rounded-lg border border-dashed border-line p-6 text-sm text-muted">
           Bookmarks are private.
         </div>
       )}
       {isEditModalOpen ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 px-4" role="dialog" aria-modal="true" onClick={() => setIsEditModalOpen(false)}>
-          <form className="w-full max-w-3xl rounded border border-line bg-white p-4 shadow-lg" onSubmit={handleProfileSave} onClick={(event) => event.stopPropagation()}>
+          <form className="w-full max-w-3xl rounded-lg border border-line bg-canvas p-4 shadow-lg" onSubmit={handleProfileSave} onClick={(event) => event.stopPropagation()}>
             <h2 className="text-lg font-semibold">Edit profile</h2>
             {profileSaveError ? (
-              <p className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{profileSaveError}</p>
+              <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{profileSaveError}</p>
             ) : null}
             {(profileDraft.collegeId !== profile?.collegeId || profileDraft.programId !== profile?.programId) && profile?.role === "user" ? (
-              <p className="mt-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+              <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                 Changing your college or program will reset your upload status to restricted. Future uploads will need moderator approval.
               </p>
             ) : null}
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium">Username
-                <input className="mt-1 h-10 w-full rounded border border-line px-3 text-sm outline-none focus:border-blue-600" value={profileDraft.username} onChange={(event) => setProfileDraft((draft) => ({ ...draft, username: event.target.value }))} />
+                <input className="mt-1 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.username} onChange={(event) => setProfileDraft((draft) => ({ ...draft, username: event.target.value }))} />
               </label>
               <label className="block text-sm font-medium">Email
-                <input className="mt-1 h-10 w-full rounded border border-line px-3 text-sm outline-none focus:border-blue-600" type="email" value={profileDraft.email} onChange={(event) => setProfileDraft((draft) => ({ ...draft, email: event.target.value }))} />
+                <input className="mt-1 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" type="email" value={profileDraft.email} onChange={(event) => setProfileDraft((draft) => ({ ...draft, email: event.target.value }))} />
               </label>
               <label className="block text-sm font-medium sm:col-span-2">Name
-                <input className="mt-1 h-10 w-full rounded border border-line px-3 text-sm outline-none focus:border-blue-600" value={profileDraft.name} onChange={(event) => setProfileDraft((draft) => ({ ...draft, name: event.target.value }))} />
+                <input className="mt-1 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.name} onChange={(event) => setProfileDraft((draft) => ({ ...draft, name: event.target.value }))} />
               </label>
               <label className="block text-sm font-medium">College
-                <select className="mt-1 h-10 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-blue-600" value={profileDraft.collegeId} onChange={(event) => setProfileDraft((draft) => ({ ...draft, collegeId: event.target.value, programId: "" }))}>
+                <select className="mt-1 h-10 w-full rounded-lg border border-line bg-canvas px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.collegeId} onChange={(event) => setProfileDraft((draft) => ({ ...draft, collegeId: event.target.value, programId: "" }))}>
                   <option value="">Select college</option>
                   {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}
                 </select>
               </label>
               <label className="block text-sm font-medium">Program
-                <select className="mt-1 h-10 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-blue-600" value={profileDraft.programId} onChange={(event) => setProfileDraft((draft) => ({ ...draft, programId: event.target.value }))} disabled={!profileDraft.collegeId}>
+                <select className="mt-1 h-10 w-full rounded-lg border border-line bg-canvas px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.programId} onChange={(event) => setProfileDraft((draft) => ({ ...draft, programId: event.target.value }))} disabled={!profileDraft.collegeId}>
                   <option value="">{profileDraft.collegeId ? "Select program" : "Select college first"}</option>
                   {programs.map((program) => <option key={program.id} value={program.id}>{program.name}</option>)}
                 </select>
               </label>
             </div>
             <div className="mt-5 flex justify-end gap-2 border-t border-line pt-4">
-              <button className="h-9 rounded border border-line bg-white px-3 text-sm font-medium hover:bg-surface" type="button" onClick={() => setIsEditModalOpen(false)}>Cancel</button>
-              <button className="h-9 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white" type="submit">Save</button>
+              <button className="h-9 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface" type="button" onClick={() => setIsEditModalOpen(false)}>Cancel</button>
+              <button className="h-9 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white" type="submit">Save</button>
             </div>
           </form>
         </div>

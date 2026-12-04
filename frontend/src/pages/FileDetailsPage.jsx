@@ -64,11 +64,11 @@ export default function FileDetailsPage() {
   }
 
   if (isLoading) {
-    return <div className="rounded border border-line p-6 text-sm text-muted">Loading file...</div>;
+    return <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading file...</div>;
   }
 
   if (error || !file) {
-    return <div className="rounded border border-red-200 bg-red-50 p-6 text-sm text-red-700">{error}</div>;
+    return <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">{error}</div>;
   }
 
   return (
@@ -88,7 +88,7 @@ export default function FileDetailsPage() {
         <h1 className="text-2xl font-semibold">{file.title}</h1>
       </div>
 
-      <div className="overflow-hidden rounded border border-line">
+      <div className="overflow-hidden rounded-lg border border-line">
         <dl className="divide-y divide-line text-sm">
           <div className="grid grid-cols-[160px_1fr]">
             <dt className="bg-surface px-3 py-2 font-medium text-muted">Subject</dt>
@@ -121,7 +121,7 @@ export default function FileDetailsPage() {
 
       <div className="mt-4 flex flex-wrap gap-2">
         <button
-          className="inline-flex h-9 items-center gap-2 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white"
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white"
           type="button"
           onClick={handleDownload}
         >

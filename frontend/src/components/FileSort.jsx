@@ -1,12 +1,10 @@
+import { compactSelectClass } from "./ui/Field.jsx";
+
 export default function FileSort({ value, onChange }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-muted">
+    <label className="flex shrink-0 items-center gap-2 text-sm text-muted">
       Sort
-      <select
-        className="h-9 rounded border border-line bg-white px-2 text-sm text-ink outline-none focus:border-blue-600"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
+      <select className={compactSelectClass} value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="recent">Recent</option>
         <option value="downloads">Most downloaded</option>
       </select>

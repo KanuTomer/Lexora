@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Breadcrumb from "../components/Breadcrumb.jsx";
-import FileList from "../components/FileList.jsx";
+import FileList from "../components/files/FileList.jsx";
+import { Alert } from "../components/ui/Field.jsx";
+import { ListSkeleton, PageHeader } from "../components/ui/States.jsx";
 import FileSort from "../components/FileSort.jsx";
 import { useBookmarks } from "../hooks/useBookmarks.js";
 import { deleteFile, searchFiles, updateFile } from "../services/api.js";
@@ -68,23 +70,19 @@ export default function SearchResultsPage() {
   return (
     <div>
       <Breadcrumb items={[{ label: "Search" }]} />
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Search results</h1>
-          <p className="mt-1 text-sm text-muted">
-            {query ? `Showing results for "${query}"` : "Enter a search term in the top bar"}
-          </p>
-        </div>
-        <FileSort value={sortBy} onChange={setSortBy} />
-      </div>
+      <PageHeader
+        title={query ? `Results for “${query}”` : "Search"}
+        description={query && !isLoading ? `${meta.total} ${meta.total === 1 ? "file" : "files"} found` : "Search by title, subject code or contributor."}
+        actions={<FileSort value={sortBy} onChange={setSortBy} />}
+      />
 
-      {error || bookmarkError ? <p className="mb-3 text-sm text-red-600">{error || bookmarkError}</p> : null}
+      {error || bookmarkError ? <Alert className="mb-4">{error || bookmarkError}</Alert> : null}
       {isLoading ? (
-        <div className="rounded border border-line p-6 text-sm text-muted">Loading files...</div>
+        <ListSkeleton />
       ) : (
         <FileList
           bookmarkedIds={bookmarkedIds}
-          emptyMessage={query ? "No matching files found" : "Enter a search term in the top bar"}
+          emptyMessage={query ? "No files match that search. Try a subject code or a shorter term." : "Type in the search box to find files."}
           files={files}
           onDownload={handleDownload}
           onUpdateFile={handleUpdateFile}

@@ -1,24 +1,27 @@
+import { cx } from "./ui/cx.js";
+
 const filters = [
   { label: "All", value: "all" },
   { label: "Notes", value: "notes" },
   { label: "Assignments", value: "assignment" },
-  { label: "Test Papers", value: "test-paper" },
+  { label: "Test papers", value: "test-paper" },
   { label: "Syllabus", value: "syllabus" },
 ];
 
 export default function FileFilters({ activeFilter, onChange }) {
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by type">
       {filters.map((filter) => (
         <button
           key={filter.value}
-          className={[
-            "h-9 rounded border px-3 text-sm font-medium",
+          className={cx(
+            "h-8 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors",
             activeFilter === filter.value
-              ? "border-blue-700 bg-blue-700 text-white"
-              : "border-line bg-white text-muted hover:bg-surface hover:text-ink",
-          ].join(" ")}
+              ? "bg-brand-700 text-white shadow-sm"
+              : "bg-canvas text-muted ring-1 ring-inset ring-line hover:text-ink",
+          )}
           type="button"
+          aria-pressed={activeFilter === filter.value}
           onClick={() => onChange(filter.value)}
         >
           {filter.label}

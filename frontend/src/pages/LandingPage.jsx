@@ -24,7 +24,7 @@ const steps = [
 function WhiteLogo({ className = "" }) {
   return (
     <span
-      className={`block bg-white ${className}`}
+      className={`block bg-canvas ${className}`}
       aria-label="Lexora"
       role="img"
       style={{
@@ -52,9 +52,9 @@ export default function LandingPage() {
   }, [currentUser, isLoadingUser, navigate]);
 
   return (
-    <main className="min-h-screen bg-white text-ink">
+    <main className="min-h-screen bg-canvas text-ink">
       <section
-        className="relative overflow-hidden border-b border-line bg-[#4b1d9e] bg-no-repeat"
+        className="relative overflow-hidden border-b border-line bg-brand-800 bg-no-repeat"
       >
         <div className="absolute inset-0">
           <img
@@ -64,7 +64,7 @@ export default function LandingPage() {
           />
         </div>
 
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-900/80 to-purple-500/60" />
+        <div className="absolute inset-0 bg-gradient-to-br from-brand-950/80 to-brand-500/60" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.18),transparent_42%)]" />
         <div className="absolute inset-0 bg-black/20" />
         <div className="relative mx-auto grid min-h-[calc(100vh-88px)] w-full max-w-7xl items-center gap-6 lg:gap-12 px-6 py-16 lg:grid-cols-2 lg:px-8">
@@ -85,7 +85,7 @@ export default function LandingPage() {
               </Link>
 
               <Link
-                className="inline-flex h-11 items-center justify-center rounded-full bg-white px-6 text-sm font-semibold text-black transition-colors duration-300 hover:bg-black hover:!text-white"
+                className="inline-flex h-11 items-center justify-center rounded-full bg-canvas px-6 text-sm font-semibold text-black transition-colors duration-300 hover:bg-black hover:!text-white"
                 to="/login"
               >
                 Log in
@@ -95,7 +95,7 @@ export default function LandingPage() {
 
           <div className="relative flex items-center justify-center lg:justify-center">
             <div className="absolute inset-0 flex justify-center">
-                <div className="h-60 w-60 rounded-full bg-purple-400/30 blur-3xl" />
+                <div className="h-60 w-60 rounded-full bg-brand-400/30 blur-3xl" />
             </div>
             <div className="relative flex w-full max-w-2xl items-center justify-center rounded-2xl bg-white/10 p-6 backdrop-blur-md">
               <div className="w-full">
@@ -110,16 +110,16 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="border-b border-line bg-white">
+      <section className="border-b border-line bg-canvas">
         <div className="mx-auto w-full max-w-7xl px-6 py-16 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-blue-700">How it works</p>
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-brand-700">How it works</p>
             <h2 className="mt-3 text-3xl font-semibold">A clean path from upload to discovery</h2>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {steps.map(({ title, description, icon: Icon }) => (
-              <article key={title} className="rounded border border-line bg-white p-5 shadow-sm">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded border border-line bg-surface text-blue-700">
+              <article key={title} className="rounded-lg border border-line bg-canvas p-5 shadow-sm">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface text-brand-700">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <h3 className="mt-4 text-lg font-semibold">{title}</h3>
@@ -133,26 +133,26 @@ export default function LandingPage() {
       <section className="border-b border-line bg-surface/40">
         <div className="mx-auto grid w-full max-w-7xl gap-8 px-6 py-16 lg:grid-cols-2 lg:px-8">
           <div>
-            <p className="text-sm font-medium uppercase tracking-[0.2em] text-blue-700">Features</p>
+            <p className="text-sm font-medium uppercase tracking-[0.2em] text-brand-700">Features</p>
             <h2 className="mt-3 text-3xl font-semibold">A library shaped around academic context</h2>
             <p className="mt-4 max-w-xl text-sm leading-7 text-muted">
               Files stay organized by programme, semester, subject, and type so the platform reads like a useful study tool instead of a pile of uploads.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded border border-line bg-white p-5">
+            <div className="rounded-lg border border-line bg-canvas p-5">
               <h3 className="text-base font-semibold">Preview before opening</h3>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Quick previews, bookmarks, and search help students decide fast without leaving the flow.
               </p>
             </div>
-            <div className="rounded border border-line bg-white p-5">
+            <div className="rounded-lg border border-line bg-canvas p-5">
               <h3 className="text-base font-semibold">Moderated when needed</h3>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Reporting, moderation, stale checks, and trusted uploads keep the library useful without cluttering normal browsing.
               </p>
             </div>
-            <div className="rounded border border-line bg-white p-5 sm:col-span-2">
+            <div className="rounded-lg border border-line bg-canvas p-5 sm:col-span-2">
               <h3 className="text-base font-semibold">Built for repeated study sessions</h3>
               <p className="mt-2 text-sm leading-6 text-muted">
                 Dashboard, subject pages, profile uploads, and admin workflows all share the same calm, dense layout so the app stays predictable.

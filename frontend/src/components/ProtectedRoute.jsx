@@ -11,7 +11,7 @@ export default function ProtectedRoute({ children, role, disallowRole }) {
   }
 
   if (isLoadingUser) {
-    return <div className="rounded border border-line p-6 text-sm text-muted">Loading...</div>;
+    return <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading...</div>;
   }
 
   const allowedRoles = Array.isArray(role) ? role : role ? [role] : [];

@@ -416,8 +416,8 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
           {sections.map((section) => (
             <button
               key={section}
-              className={`rounded border px-3 py-2 text-sm font-medium ${
-                activeSection === section ? "border-blue-700 bg-blue-700 text-white" : "border-line bg-white text-ink"
+              className={`rounded-lg border px-3 py-2 text-sm font-medium ${
+                activeSection === section ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-canvas text-ink"
               }`}
               type="button"
               onClick={() => setActiveSection(section)}
@@ -428,56 +428,56 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
         </div>
       ) : null}
 
-      {notice ? <p className="mb-3 rounded border border-green-200 bg-green-50 p-3 text-sm text-green-700">{notice}</p> : null}
-      {error ? <p className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
+      {notice ? <p className="mb-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">{notice}</p> : null}
+      {error ? <p className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
 
       {activeSection === "users" ? (
         <section className="space-y-4">
           <div className="grid gap-3 md:grid-cols-4">
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={filters.collegeId} onChange={(event) => setFilters((current) => ({ ...current, collegeId: event.target.value, programId: "" }))}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={filters.collegeId} onChange={(event) => setFilters((current) => ({ ...current, collegeId: event.target.value, programId: "" }))}>
               <option value="">Select college</option>
               {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={filters.programId} onChange={(event) => setFilters((current) => ({ ...current, programId: event.target.value }))}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={filters.programId} onChange={(event) => setFilters((current) => ({ ...current, programId: event.target.value }))}>
               <option value="">All programs</option>
               {programs.map((program) => <option key={program.id} value={program.id}>{program.name}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={filters.role} onChange={(event) => setFilters((current) => ({ ...current, role: event.target.value }))}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={filters.role} onChange={(event) => setFilters((current) => ({ ...current, role: event.target.value }))}>
               <option value="">All roles</option>
               {roles.map((role) => <option key={role} value={role}>{role}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={filters.uploadPrivilege} onChange={(event) => setFilters((current) => ({ ...current, uploadPrivilege: event.target.value }))}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={filters.uploadPrivilege} onChange={(event) => setFilters((current) => ({ ...current, uploadPrivilege: event.target.value }))}>
               <option value="">All privileges</option>
               {privileges.map((privilege) => <option key={privilege} value={privilege}>{privilege}</option>)}
             </select>
           </div>
 
-          <form className="grid gap-3 rounded border border-line bg-white p-3 md:grid-cols-4" onSubmit={handleUserSubmit}>
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder="Username" value={userForm.username} onChange={(event) => setUserForm((current) => ({ ...current, username: event.target.value }))} />
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder="Name" value={userForm.name} onChange={(event) => setUserForm((current) => ({ ...current, name: event.target.value }))} />
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder="Email" type="email" value={userForm.email} onChange={(event) => setUserForm((current) => ({ ...current, email: event.target.value }))} />
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder={editingUserId ? "New password optional" : "Password"} type="password" value={userForm.password} onChange={(event) => setUserForm((current) => ({ ...current, password: event.target.value }))} />
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={userForm.collegeId} onChange={(event) => setUserForm((current) => ({ ...current, collegeId: event.target.value, programId: "" }))}>
+          <form className="grid gap-3 rounded-lg border border-line bg-canvas p-3 md:grid-cols-4" onSubmit={handleUserSubmit}>
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="Username" value={userForm.username} onChange={(event) => setUserForm((current) => ({ ...current, username: event.target.value }))} />
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="Name" value={userForm.name} onChange={(event) => setUserForm((current) => ({ ...current, name: event.target.value }))} />
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="Email" type="email" value={userForm.email} onChange={(event) => setUserForm((current) => ({ ...current, email: event.target.value }))} />
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder={editingUserId ? "New password optional" : "Password"} type="password" value={userForm.password} onChange={(event) => setUserForm((current) => ({ ...current, password: event.target.value }))} />
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={userForm.collegeId} onChange={(event) => setUserForm((current) => ({ ...current, collegeId: event.target.value, programId: "" }))}>
               <option value="">No college</option>
               {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={userForm.programId} onChange={(event) => setUserForm((current) => ({ ...current, programId: event.target.value }))}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={userForm.programId} onChange={(event) => setUserForm((current) => ({ ...current, programId: event.target.value }))}>
               <option value="">No program</option>
               {programs.map((program) => <option key={program.id} value={program.id}>{program.name}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={userForm.role} onChange={(event) => setUserForm((current) => ({ ...current, role: event.target.value }))}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={userForm.role} onChange={(event) => setUserForm((current) => ({ ...current, role: event.target.value }))}>
               {roles.map((role) => <option key={role} value={role}>{role}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={userForm.uploadPrivilege} onChange={(event) => setUserForm((current) => ({ ...current, uploadPrivilege: event.target.value }))}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={userForm.uploadPrivilege} onChange={(event) => setUserForm((current) => ({ ...current, uploadPrivilege: event.target.value }))}>
               {privileges.map((privilege) => <option key={privilege} value={privilege}>{privilege}</option>)}
             </select>
             <div className="flex gap-2 md:col-span-4">
-              <button className="h-9 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white" type="submit">{editingUserId ? "Update user" : "Add user"}</button>
-              {editingUserId ? <button className="h-9 rounded border border-line bg-white px-3 text-sm" type="button" onClick={resetUserForm}>Cancel</button> : null}
+              <button className="h-9 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white" type="submit">{editingUserId ? "Update user" : "Add user"}</button>
+              {editingUserId ? <button className="h-9 rounded-lg border border-line bg-canvas px-3 text-sm" type="button" onClick={resetUserForm}>Cancel</button> : null}
             </div>
           </form>
 
-          <div className="overflow-hidden rounded border border-line">
+          <div className="overflow-hidden rounded-lg border border-line">
             <table className="min-w-full divide-y divide-line text-sm">
               <thead className="bg-surface text-left text-xs uppercase text-muted">
                 <tr>
@@ -490,7 +490,7 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
                   <th className="px-3 py-2"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line bg-white">
+              <tbody className="divide-y divide-line bg-canvas">
                 {users.map((user) => (
                   <tr key={user.id} className="hover:bg-surface">
                     <td className="px-3 py-2 font-medium">{user.username}</td>
@@ -500,7 +500,7 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
                     <td className="px-3 py-2 text-muted">{user.uploadPrivilege}</td>
                     <td className="px-3 py-2 text-muted">{user.role}</td>
                     <td className="px-3 py-2 text-right">
-                      <button className="mr-2 text-blue-700 hover:underline" type="button" onClick={() => beginEditUser(user)}>Edit</button>
+                      <button className="mr-2 text-brand-700 hover:underline" type="button" onClick={() => beginEditUser(user)}>Edit</button>
                       <button className="text-red-700 hover:underline" type="button" onClick={() => handleDeleteUser(user.id)}>Delete</button>
                     </td>
                   </tr>
@@ -514,16 +514,16 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
 
       {activeSection === "colleges" ? (
         <section className="space-y-4">
-          <form className="grid gap-3 rounded border border-line bg-white p-3 md:grid-cols-3" onSubmit={handleCollegeSubmit}>
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder="College name" value={collegeForm.name} onChange={(event) => setCollegeForm((current) => ({ ...current, name: event.target.value }))} />
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder="Slug" value={collegeForm.slug} onChange={(event) => setCollegeForm((current) => ({ ...current, slug: event.target.value }))} />
+          <form className="grid gap-3 rounded-lg border border-line bg-canvas p-3 md:grid-cols-3" onSubmit={handleCollegeSubmit}>
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="College name" value={collegeForm.name} onChange={(event) => setCollegeForm((current) => ({ ...current, name: event.target.value }))} />
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="Slug" value={collegeForm.slug} onChange={(event) => setCollegeForm((current) => ({ ...current, slug: event.target.value }))} />
             <div className="flex gap-2">
-              <button className="h-9 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white" type="submit">{editingCollegeId ? "Update college" : "Add college"}</button>
-              {editingCollegeId ? <button className="h-9 rounded border border-line bg-white px-3 text-sm" type="button" onClick={resetCollegeForm}>Cancel</button> : null}
+              <button className="h-9 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white" type="submit">{editingCollegeId ? "Update college" : "Add college"}</button>
+              {editingCollegeId ? <button className="h-9 rounded-lg border border-line bg-canvas px-3 text-sm" type="button" onClick={resetCollegeForm}>Cancel</button> : null}
             </div>
           </form>
 
-          <div className="overflow-hidden rounded border border-line">
+          <div className="overflow-hidden rounded-lg border border-line">
             <table className="min-w-full divide-y divide-line text-sm">
               <thead className="bg-surface text-left text-xs uppercase text-muted">
                 <tr>
@@ -534,7 +534,7 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
                   <th className="px-3 py-2"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line bg-white">
+              <tbody className="divide-y divide-line bg-canvas">
                 {colleges.map((college) => (
                   <tr key={college.id} className="hover:bg-surface">
                     <td className="px-3 py-2 font-medium">{college.name}</td>
@@ -542,7 +542,7 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
                     <td className="px-3 py-2 text-muted">{college._count?.programs ?? college.programs?.length ?? 0}</td>
                     <td className="px-3 py-2 text-muted">{college._count?.courses ?? college.courses?.length ?? 0}</td>
                     <td className="px-3 py-2 text-right">
-                      <button className="mr-2 text-blue-700 hover:underline" type="button" onClick={() => beginEditCollege(college)}>Edit</button>
+                      <button className="mr-2 text-brand-700 hover:underline" type="button" onClick={() => beginEditCollege(college)}>Edit</button>
                       <button className="text-red-700 hover:underline" type="button" onClick={() => handleDeleteCollege(college.id)}>Delete</button>
                     </td>
                   </tr>
@@ -557,55 +557,55 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
       {activeSection === "subjects" ? (
         <section className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
-            <form className="grid gap-3 rounded border border-line bg-white p-3 md:grid-cols-2" onSubmit={handleCourseSubmit}>
+            <form className="grid gap-3 rounded-lg border border-line bg-canvas p-3 md:grid-cols-2" onSubmit={handleCourseSubmit}>
               <h2 className="font-semibold md:col-span-2">Course setup</h2>
-              <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={courseForm.collegeId} onChange={(event) => setCourseForm((current) => ({ ...current, collegeId: event.target.value }))}>
+              <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={courseForm.collegeId} onChange={(event) => setCourseForm((current) => ({ ...current, collegeId: event.target.value }))}>
                 <option value="">Select college</option>
                 {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}
               </select>
-              <input className="h-9 rounded border border-line px-2 text-sm" placeholder="Course code, e.g. BTECH-CSE" value={courseForm.code} onChange={(event) => setCourseForm((current) => ({ ...current, code: event.target.value }))} />
-              <input className="h-9 rounded border border-line px-2 text-sm md:col-span-2" placeholder="Course name" value={courseForm.name} onChange={(event) => setCourseForm((current) => ({ ...current, name: event.target.value }))} />
-              <button className="h-9 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white md:w-fit" type="submit">Add course</button>
+              <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="Course code, e.g. BTECH-CSE" value={courseForm.code} onChange={(event) => setCourseForm((current) => ({ ...current, code: event.target.value }))} />
+              <input className="h-9 rounded-lg border border-line px-2 text-sm md:col-span-2" placeholder="Course name" value={courseForm.name} onChange={(event) => setCourseForm((current) => ({ ...current, name: event.target.value }))} />
+              <button className="h-9 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white md:w-fit" type="submit">Add course</button>
             </form>
 
-            <form className="grid gap-3 rounded border border-line bg-white p-3 md:grid-cols-2" onSubmit={handleSemesterSubmit}>
+            <form className="grid gap-3 rounded-lg border border-line bg-canvas p-3 md:grid-cols-2" onSubmit={handleSemesterSubmit}>
               <h2 className="font-semibold md:col-span-2">Semester setup</h2>
-              <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={semesterForm.collegeId} onChange={(event) => setSemesterForm((current) => ({ ...current, collegeId: event.target.value, courseId: "" }))}>
+              <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={semesterForm.collegeId} onChange={(event) => setSemesterForm((current) => ({ ...current, collegeId: event.target.value, courseId: "" }))}>
                 <option value="">Select college</option>
                 {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}
               </select>
-              <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={semesterForm.courseId} onChange={(event) => setSemesterForm((current) => ({ ...current, courseId: event.target.value }))} disabled={!semesterForm.collegeId}>
+              <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={semesterForm.courseId} onChange={(event) => setSemesterForm((current) => ({ ...current, courseId: event.target.value }))} disabled={!semesterForm.collegeId}>
                 <option value="">Select course</option>
                 {semesterCourses.map((course) => <option key={course.id} value={course.id}>{course.code} - {course.name}</option>)}
               </select>
-              <input className="h-9 rounded border border-line px-2 text-sm" min="1" placeholder="Semester number" type="number" value={semesterForm.number} onChange={(event) => setSemesterForm((current) => ({ ...current, number: event.target.value }))} />
-              <button className="h-9 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white md:w-fit" type="submit">Add semester</button>
+              <input className="h-9 rounded-lg border border-line px-2 text-sm" min="1" placeholder="Semester number" type="number" value={semesterForm.number} onChange={(event) => setSemesterForm((current) => ({ ...current, number: event.target.value }))} />
+              <button className="h-9 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white md:w-fit" type="submit">Add semester</button>
             </form>
           </div>
 
-          <form className="grid gap-3 rounded border border-line bg-white p-3 md:grid-cols-5" onSubmit={handleSubjectSubmit}>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={subjectForm.collegeId} onChange={(event) => setSubjectForm((current) => ({ ...current, collegeId: event.target.value, courseId: "", semesterId: "" }))}>
+          <form className="grid gap-3 rounded-lg border border-line bg-canvas p-3 md:grid-cols-5" onSubmit={handleSubjectSubmit}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={subjectForm.collegeId} onChange={(event) => setSubjectForm((current) => ({ ...current, collegeId: event.target.value, courseId: "", semesterId: "" }))}>
               <option value="">Select college</option>
               {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={subjectForm.courseId} onChange={(event) => setSubjectForm((current) => ({ ...current, courseId: event.target.value, semesterId: "" }))} disabled={!subjectForm.collegeId}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={subjectForm.courseId} onChange={(event) => setSubjectForm((current) => ({ ...current, courseId: event.target.value, semesterId: "" }))} disabled={!subjectForm.collegeId}>
               <option value="">Select course</option>
               {subjectCourses.map((course) => <option key={course.id} value={course.id}>{course.code} - {course.name}</option>)}
             </select>
-            <select className="h-9 rounded border border-line bg-white px-2 text-sm" value={subjectForm.semesterId} onChange={(event) => setSubjectForm((current) => ({ ...current, semesterId: event.target.value }))} disabled={!subjectForm.courseId}>
+            <select className="h-9 rounded-lg border border-line bg-canvas px-2 text-sm" value={subjectForm.semesterId} onChange={(event) => setSubjectForm((current) => ({ ...current, semesterId: event.target.value }))} disabled={!subjectForm.courseId}>
               <option value="">Select semester</option>
               {semesters.map((semester) => <option key={semester.id} value={semester.id}>Semester {semester.number}</option>)}
             </select>
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder="Subject code" value={subjectForm.subjectCode} onChange={(event) => setSubjectForm((current) => ({ ...current, subjectCode: event.target.value }))} />
-            <input className="h-9 rounded border border-line px-2 text-sm" placeholder="Subject name" value={subjectForm.subjectName} onChange={(event) => setSubjectForm((current) => ({ ...current, subjectName: event.target.value }))} />
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="Subject code" value={subjectForm.subjectCode} onChange={(event) => setSubjectForm((current) => ({ ...current, subjectCode: event.target.value }))} />
+            <input className="h-9 rounded-lg border border-line px-2 text-sm" placeholder="Subject name" value={subjectForm.subjectName} onChange={(event) => setSubjectForm((current) => ({ ...current, subjectName: event.target.value }))} />
             <div className="flex gap-2 md:col-span-5">
-              <button className="h-9 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white" type="submit">{editingSubjectId ? "Update subject" : "Add subject"}</button>
-              {editingSubjectId ? <button className="h-9 rounded border border-line bg-white px-3 text-sm" type="button" onClick={resetSubjectForm}>Cancel</button> : null}
+              <button className="h-9 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white" type="submit">{editingSubjectId ? "Update subject" : "Add subject"}</button>
+              {editingSubjectId ? <button className="h-9 rounded-lg border border-line bg-canvas px-3 text-sm" type="button" onClick={resetSubjectForm}>Cancel</button> : null}
               {selectedSubjectCourse ? <span className="self-center text-sm text-muted">Selected course: {selectedSubjectCourse.name}</span> : null}
             </div>
           </form>
 
-          <div className="overflow-hidden rounded border border-line">
+          <div className="overflow-hidden rounded-lg border border-line">
             <table className="min-w-full divide-y divide-line text-sm">
               <thead className="bg-surface text-left text-xs uppercase text-muted">
                 <tr>
@@ -617,7 +617,7 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
                   <th className="px-3 py-2"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line bg-white">
+              <tbody className="divide-y divide-line bg-canvas">
                 {subjects.map((subject) => (
                   <tr key={subject.id} className="hover:bg-surface">
                     <td className="px-3 py-2 font-mono text-xs">{subject.subjectCode}</td>
@@ -626,7 +626,7 @@ export default function AdminPanel({ initialSection = "users", lockedSection = f
                     <td className="px-3 py-2 text-muted">Semester {subject.semester?.number}</td>
                     <td className="px-3 py-2 text-muted">{subject._count?.files ?? 0}</td>
                     <td className="px-3 py-2 text-right">
-                      <button className="mr-2 text-blue-700 hover:underline" type="button" onClick={() => beginEditSubject(subject)}>Edit</button>
+                      <button className="mr-2 text-brand-700 hover:underline" type="button" onClick={() => beginEditSubject(subject)}>Edit</button>
                       <button className="text-red-700 hover:underline" type="button" onClick={() => handleDeleteSubject(subject.id)}>Delete</button>
                     </td>
                   </tr>
