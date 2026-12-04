@@ -1,6 +1,7 @@
 const userRepository = require("../repositories/user.repository");
-const { destroyAsset, uploadBuffer } = require("./cloudinaryService");
+const { destroyAsset, uploadBuffer } = require("./cloudinary.service");
 const { validateUsername } = require("../utils/username");
+const { createHttpError } = require("../utils/http");
 
 async function listUsers() {
   return userRepository.findMany();
@@ -9,9 +10,7 @@ async function listUsers() {
 async function getUser(id) {
   const user = await userRepository.findById(id, { includeEmail: false });
   if (!user) {
-    const error = new Error("User not found");
-    error.statusCode = 404;
-    throw error;
+    throw createHttpError("User not found", 404);
   }
 
   return {
@@ -23,9 +22,7 @@ async function getUser(id) {
 async function getCurrentUser(id) {
   const user = await userRepository.findById(id, { includeEmail: true });
   if (!user) {
-    const error = new Error("User not found");
-    error.statusCode = 404;
-    throw error;
+    throw createHttpError("User not found", 404);
   }
 
   return {
@@ -38,40 +35,30 @@ async function updateCurrentUser(id, payload) {
   const data = {};
   const existingUser = await userRepository.findById(id, { includeEmail: true });
   if (!existingUser) {
-    const error = new Error("User not found");
-    error.statusCode = 404;
-    throw error;
+    throw createHttpError("User not found", 404);
   }
 
   if (Object.prototype.hasOwnProperty.call(payload, "username")) {
     const usernameValidation = validateUsername(payload.username);
     if (usernameValidation.message) {
-      const error = new Error(usernameValidation.message);
-      error.statusCode = 400;
-      throw error;
+      throw createHttpError(usernameValidation.message, 400);
     }
     const username = usernameValidation.username;
     const existing = await userRepository.findByUsername(username);
     if (existing && existing.id !== id) {
-      const error = new Error("Username already taken");
-      error.statusCode = 400;
-      throw error;
+      throw createHttpError("Username already taken", 400);
     }
     data.username = username;
   }
 
   if (Object.prototype.hasOwnProperty.call(payload, "email")) {
     if (!payload.email?.trim()) {
-      const error = new Error("Email is required");
-      error.statusCode = 400;
-      throw error;
+      throw createHttpError("Email is required", 400);
     }
     const email = payload.email.trim().toLowerCase();
     const existing = await userRepository.findByEmail(email);
     if (existing && existing.id !== id) {
-      const error = new Error("Email is already registered");
-      error.statusCode = 400;
-      throw error;
+      throw createHttpError("Email is already registered", 400);
     }
     data.email = email;
   }
@@ -95,28 +82,20 @@ async function updateCurrentUser(id, payload) {
     }
     const program = await userRepository.findProgramById(data.programId);
     if (!program) {
-      const error = new Error("Program not found");
-      error.statusCode = 404;
-      throw error;
+      throw createHttpError("Program not found", 404);
     }
 
     if (!program.courseId) {
-      const error = new Error("Program is not linked to a course");
-      error.statusCode = 400;
-      throw error;
+      throw createHttpError("Program is not linked to a course", 400);
     }
 
     if (nextCollegeId && program.collegeId !== nextCollegeId) {
-      const error = new Error("Program not found for selected college");
-      error.statusCode = 400;
-      throw error;
+      throw createHttpError("Program not found for selected college", 400);
     }
   }
 
   if (Object.keys(data).length === 0) {
-    const error = new Error("No profile fields provided");
-    error.statusCode = 400;
-    throw error;
+    throw createHttpError("No profile fields provided", 400);
   }
 
   const collegeChanged = Object.prototype.hasOwnProperty.call(data, "collegeId") && data.collegeId !== existingUser.collegeId;
@@ -130,9 +109,7 @@ async function updateCurrentUser(id, payload) {
     user = await userRepository.update(id, data);
   } catch (error) {
     if (error.code === "P2002") {
-      const conflict = new Error("Username or email already exists");
-      conflict.statusCode = 400;
-      throw conflict;
+      throw createHttpError("Username or email already exists", 400);
     }
     throw error;
   }
@@ -144,9 +121,7 @@ async function updateCurrentUser(id, payload) {
 
 async function updateCurrentUserDetails(id, payload) {
   if (!payload.name?.trim() || !payload.collegeId || !payload.programId) {
-    const error = new Error("Name, college, and program are required");
-    error.statusCode = 400;
-    throw error;
+    throw createHttpError("Name, college, and program are required", 400);
   }
 
   return updateCurrentUser(id, {
@@ -159,15 +134,11 @@ async function updateCurrentUserDetails(id, payload) {
 async function updateAvatar(id, file) {
   const existingUser = await userRepository.findById(id, { includeEmail: true });
   if (!existingUser) {
-    const error = new Error("User not found");
-    error.statusCode = 404;
-    throw error;
+    throw createHttpError("User not found", 404);
   }
 
   if (!file || !file.buffer) {
-    const error = new Error("Avatar image is required");
-    error.statusCode = 400;
-    throw error;
+    throw createHttpError("Avatar image is required", 400);
   }
 
   let uploadResult;
@@ -182,9 +153,7 @@ async function updateAvatar(id, file) {
     }
   } catch (cloudinaryError) {
     console.error("Avatar upload failed", cloudinaryError);
-    const error = new Error("Could not upload avatar");
-    error.statusCode = 502;
-    throw error;
+    throw createHttpError("Could not upload avatar", 502);
   }
 
   const user = await userRepository.update(id, {

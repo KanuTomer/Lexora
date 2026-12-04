@@ -1,10 +1,4 @@
-function createHttpError(message, statusCode, details) {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  error.details = details;
-  return error;
-}
-
+const { createHttpError } = require("../utils/http");
 function getCourseScope(user) {
   if (!user) {
     throw createHttpError("Authentication required", 401);

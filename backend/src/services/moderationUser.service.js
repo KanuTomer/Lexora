@@ -1,5 +1,6 @@
 const userRepository = require("../repositories/user.repository");
-const auditService = require("./auditService");
+const auditService = require("./audit.service");
+const { createHttpError } = require("../utils/http");
 
 const allowedPrivileges = new Set(["restricted", "trusted"]);
 
@@ -37,28 +38,20 @@ async function listUsers(actor) {
 
 async function updatePrivilege(actor, targetUserId, uploadPrivilege) {
   if (!allowedPrivileges.has(uploadPrivilege)) {
-    const error = new Error("Invalid upload privilege");
-    error.statusCode = 400;
-    throw error;
+    throw createHttpError("Invalid upload privilege", 400);
   }
 
   const target = await userRepository.findById(targetUserId);
   if (!target) {
-    const error = new Error("User not found");
-    error.statusCode = 404;
-    throw error;
+    throw createHttpError("User not found", 404);
   }
 
   if (target.role !== "user" && uploadPrivilege !== "trusted") {
-    const error = new Error("Moderator and admin accounts must remain trusted");
-    error.statusCode = 400;
-    throw error;
+    throw createHttpError("Moderator and admin accounts must remain trusted", 400);
   }
 
   if (!canModerateTarget(actor, target)) {
-    const error = new Error("Forbidden");
-    error.statusCode = 403;
-    throw error;
+    throw createHttpError("Forbidden", 403);
   }
 
   const user = await userRepository.update(targetUserId, { uploadPrivilege });

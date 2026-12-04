@@ -1,5 +1,5 @@
 const cron = require("node-cron");
-const { getLastMaintenanceRun, runModerationMaintenance } = require("../services/automationService");
+const { getLastMaintenanceRun, runModerationMaintenance } = require("../services/automation.service");
 
 const MIN_HOURS_BETWEEN_RUNS = 23;
 

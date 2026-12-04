@@ -1,15 +1,9 @@
-const fileService = require("./fileService");
-const reportRepository = require("../repositories/reportRepository");
-const auditService = require("./auditService");
+const fileService = require("./file.service");
+const reportRepository = require("../repositories/report.repository");
+const auditService = require("./audit.service");
+const { createHttpError } = require("../utils/http");
 
 const allowedReasons = new Set(["Spam", "Wrong subject", "Duplicate", "Inappropriate"]);
-
-function createHttpError(message, statusCode, details) {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  error.details = details;
-  return error;
-}
 
 async function createReport({ fileId, reason, user }) {
   const userId = user?.id;

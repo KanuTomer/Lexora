@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { getFileUrl } from "../services/api.js";
+
 
 export default function Avatar({ user, size = "md", className = "" }) {
   const dimensions = {
@@ -23,7 +23,7 @@ export default function Avatar({ user, size = "md", className = "" }) {
       || "U",
     [user?.name, user?.username],
   );
-  const avatarSrc = !hasImageError ? getFileUrl(user?.avatarUrl) : null;
+  const avatarSrc = !hasImageError ? user?.avatarUrl : null;
 
   if (avatarSrc) {
     return (

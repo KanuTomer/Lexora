@@ -1,12 +1,11 @@
 const bookmarkRepository = require("../repositories/bookmark.repository");
-const fileService = require("./fileService");
+const fileService = require("./file.service");
 const { getSubjectScope } = require("./tenantScope");
+const { createHttpError } = require("../utils/http");
 
 async function listBookmarks(user) {
   if (!user?.id) {
-    const error = new Error("Authentication required");
-    error.statusCode = 400;
-    throw error;
+    throw createHttpError("Authentication required", 400);
   }
 
   const bookmarks = await bookmarkRepository.findByUser(user.id, { subjectWhere: getSubjectScope(user) });
@@ -15,9 +14,7 @@ async function listBookmarks(user) {
 
 async function toggleBookmark(user, fileId) {
   if (!user?.id || !fileId) {
-    const error = new Error("userId and fileId are required");
-    error.statusCode = 400;
-    throw error;
+    throw createHttpError("userId and fileId are required", 400);
   }
 
   await fileService.getPublicFile(fileId, user);

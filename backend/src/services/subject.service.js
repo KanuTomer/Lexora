@@ -1,30 +1,10 @@
 const subjectRepository = require("../repositories/subject.repository");
 const { getSubjectScope } = require("./tenantScope");
+const { createHttpError } = require("../utils/http");
+const { buildPaginationMeta, hasPagination, parsePagination } = require("../utils/pagination");
 
-function hasPagination(query = {}) {
-  return Object.prototype.hasOwnProperty.call(query, "page")
-    || Object.prototype.hasOwnProperty.call(query, "limit");
-}
-
-function parsePagination(query = {}) {
-  const page = Math.max(Number.parseInt(query.page, 10) || 1, 1);
-  const requestedLimit = Number.parseInt(query.limit, 10) || 20;
-  const limit = Math.min(Math.max(requestedLimit, 1), 100);
-  return { page, limit, skip: (page - 1) * limit, take: limit };
-}
-
-function buildPaginationMeta(total, page, limit) {
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  return {
-    total,
-    totalCount: total,
-    page,
-    limit,
-    totalPages,
-    hasMore: page < totalPages,
-    nextPage: page < totalPages ? page + 1 : null,
-  };
-}
+// Admin and subject lists page 20 at a time, up to 100.
+const PAGE_OPTIONS = { defaultLimit: 20, maxLimit: 100 };
 
 async function listSubjects(user, query = {}) {
   const filters = { where: getSubjectScope(user) };
@@ -33,7 +13,7 @@ async function listSubjects(user, query = {}) {
     return subjectRepository.findMany(filters);
   }
 
-  const { page, limit, skip, take } = parsePagination(query);
+  const { page, limit, skip, take } = parsePagination(query, PAGE_OPTIONS);
   const [subjects, total] = await Promise.all([
     subjectRepository.findMany({ ...filters, skip, take }),
     subjectRepository.countMany(filters),
@@ -48,9 +28,7 @@ async function listSubjects(user, query = {}) {
 async function getSubject(id, user) {
   const subject = await subjectRepository.findById(id, { where: getSubjectScope(user) });
   if (!subject) {
-    const error = new Error("Subject not found");
-    error.statusCode = 404;
-    throw error;
+    throw createHttpError("Subject not found", 404);
   }
   return subject;
 }

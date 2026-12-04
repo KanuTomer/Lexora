@@ -1,4 +1,4 @@
-const adminService = require("../services/adminService");
+const adminService = require("../services/admin.service");
 
 function sendList(res, result) {
   if (result?.meta) {

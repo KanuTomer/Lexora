@@ -1,13 +1,6 @@
 import axios from "axios";
 
 export const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:4000/api" : "/api");
-export const BASE_URL = API_URL.endsWith("/api") ? API_URL.slice(0, -4) || "" : API_URL;
-
-export const getFileUrl = (url) => {
-  if (!url) return null;
-  if (url.startsWith("http")) return url;
-  return `${BASE_URL}${url}`;
-};
 
 const api = axios.create({
   baseURL: API_URL,
@@ -23,8 +16,6 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-const sessionKeys = ["token", "userId", "role", "user"];
-
 // An expired or revoked token makes every call fail with 401. Clear the session and
 // send the user to login once, keeping where they were so they can come back.
 api.interceptors.response.use(
@@ -33,7 +24,7 @@ api.interceptors.response.use(
     const sentToken = Boolean(error.config?.headers?.Authorization);
     const isAuthRequest = error.config?.url?.startsWith("/auth/");
     if (error.response?.status === 401 && sentToken && !isAuthRequest) {
-      sessionKeys.forEach((key) => localStorage.removeItem(key));
+      localStorage.removeItem("token");
       if (window.location.pathname !== "/login") {
         const from = `${window.location.pathname}${window.location.search}`;
         window.location.assign(`/login?expired=1&from=${encodeURIComponent(from)}`);

@@ -2,7 +2,6 @@ const cors = require("cors");
 const express = require("express");
 const helmet = require("helmet");
 const morgan = require("morgan");
-const path = require("path");
 const { clientOrigins } = require("./config/env");
 const routes = require("./routes");
 const { errorHandler } = require("./middleware/errorHandler");
@@ -14,7 +13,7 @@ const app = express();
 // rate limiting) uses the real client address instead of the proxy address.
 app.set("trust proxy", 1);
 
-app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false, frameguard: false }));
+app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
     if (!origin || clientOrigins.includes(origin)) {
@@ -27,11 +26,6 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "2mb" }));
 app.use(morgan("dev"));
-app.use((req, res, next) => {
-  res.removeHeader("X-Frame-Options");
-  next();
-});
-app.use("/uploads", express.static(path.join(__dirname, "../../uploads")));
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "lexora-api" });

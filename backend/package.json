@@ -1,6 +1,6 @@
 {
   "name": "opennote-backend",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "main": "src/server.js",
   "engines": {
@@ -26,8 +26,7 @@
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.10.0",
     "multer": "^2.1.1",
-    "node-cron": "^4.2.1",
-    "streamifier": "^0.1.1"
+    "node-cron": "^4.2.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.7",

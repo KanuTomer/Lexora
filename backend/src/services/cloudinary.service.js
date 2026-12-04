@@ -1,9 +1,8 @@
-const streamifier = require("streamifier");
 const cloudinary = require("../config/cloudinary");
 
 function uploadBuffer(buffer, folder) {
   return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
+    cloudinary.uploader.upload_stream(
       {
         folder,
         resource_type: "auto",
@@ -17,9 +16,7 @@ function uploadBuffer(buffer, folder) {
         }
         resolve(result);
       },
-    );
-
-    streamifier.createReadStream(buffer).pipe(stream);
+    ).end(buffer);
   });
 }
 

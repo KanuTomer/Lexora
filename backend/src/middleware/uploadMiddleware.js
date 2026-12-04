@@ -1,11 +1,6 @@
-const fs = require("fs");
 const path = require("path");
 const multer = require("multer");
 
-const uploadDirectory = path.resolve(__dirname, "../../../uploads");
-const avatarUploadDirectory = path.resolve(uploadDirectory, "avatars");
-fs.mkdirSync(uploadDirectory, { recursive: true });
-fs.mkdirSync(avatarUploadDirectory, { recursive: true });
 const storage = multer.memoryStorage();
 const allowedUploadMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
 const allowedUploadExtensions = new Set([".pdf", ".png", ".jpg", ".jpeg"]);
@@ -64,4 +59,4 @@ const signupAvatarUpload = multer({
   },
 });
 
-module.exports = { upload, uploadDirectory, avatarUpload, signupAvatarUpload, avatarUploadDirectory };
+module.exports = { upload, avatarUpload, signupAvatarUpload };

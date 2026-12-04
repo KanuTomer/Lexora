@@ -1,7 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import { FaGithub, FaLinkedin, FaYoutube } from "react-icons/fa";
-import { BookOpen, FolderKanban, UploadCloud } from "lucide-react";
+import { BookOpen, FolderKanban, Github, Linkedin, UploadCloud, Youtube } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const steps = [
@@ -173,13 +172,13 @@ export default function LandingPage() {
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xl">
             <a className="transition hover:text-white/70" href="https://www.youtube.com/@adeadkid" target="_blank" rel="noreferrer" aria-label="YouTube">
-              <FaYoutube />
+              <Youtube className="h-[1em] w-[1em]" aria-hidden="true" />
             </a>
             <a className="transition hover:text-white/70" href="https://www.linkedin.com/in/kanu-tomer/" target="_blank" rel="noreferrer" aria-label="LinkedIn">
-              <FaLinkedin />
+              <Linkedin className="h-[1em] w-[1em]" aria-hidden="true" />
             </a>
             <a className="transition hover:text-white/70" href="https://github.com/KanuTomer" target="_blank" rel="noreferrer" aria-label="GitHub">
-              <FaGithub />
+              <Github className="h-[1em] w-[1em]" aria-hidden="true" />
             </a>
             <a className="text-sm font-medium text-white/80 hover:text-white" href="https://github.com/KanuTomer/lexora" target="_blank" rel="noreferrer">
               Project GitHub

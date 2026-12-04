@@ -1,10 +1,5 @@
 const userRepository = require("../repositories/user.repository");
-
-function createHttpError(message, statusCode) {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  return error;
-}
+const { createHttpError } = require("../utils/http");
 
 async function listCourseModerators(user) {
   if (!user?.id) {

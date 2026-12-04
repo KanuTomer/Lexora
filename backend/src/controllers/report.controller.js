@@ -1,4 +1,4 @@
-const reportService = require("../services/reportService");
+const reportService = require("../services/report.service");
 
 async function createReport(req, res) {
   const report = await reportService.createReport({

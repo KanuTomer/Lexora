@@ -1,5 +1,5 @@
 const router = require("express").Router();
-const moderationController = require("../controllers/moderationController");
+const moderationController = require("../controllers/moderation.controller");
 const { requireAuth, requireRole } = require("../middleware/authMiddleware");
 const { asyncHandler } = require("../middleware/asyncHandler");
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { useParams } from "react-router-dom";
 import Breadcrumb from "../components/Breadcrumb.jsx";
-import { getFileById, getFileUrl, incrementDownload } from "../services/api.js";
+import { getFileById, incrementDownload } from "../services/api.js";
 
 function formatBytes(bytes) {
   if (!Number.isFinite(bytes)) {
@@ -56,10 +56,10 @@ export default function FileDetailsPage() {
     try {
       const updatedFile = await incrementDownload(file.id);
       setFile(updatedFile);
-      window.open(getFileUrl(updatedFile.fileUrl), "_blank", "noopener,noreferrer");
+      window.open(updatedFile.fileUrl, "_blank", "noopener,noreferrer");
     } catch (downloadError) {
       console.error("Failed to download file", downloadError);
-      window.open(getFileUrl(file.fileUrl), "_blank", "noopener,noreferrer");
+      window.open(file.fileUrl, "_blank", "noopener,noreferrer");
     }
   }
 

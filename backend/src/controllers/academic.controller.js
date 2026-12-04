@@ -1,4 +1,4 @@
-const academicService = require("../services/academicService");
+const academicService = require("../services/academic.service");
 
 async function listColleges(req, res) {
   const colleges = await academicService.listColleges();

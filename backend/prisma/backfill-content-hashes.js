@@ -10,7 +10,7 @@
 require("dotenv").config();
 const crypto = require("crypto");
 const { PrismaClient } = require("@prisma/client");
-const { destroyAsset } = require("../src/services/cloudinaryService");
+const { destroyAsset } = require("../src/services/cloudinary.service");
 
 const prisma = new PrismaClient();
 const apply = process.argv.includes("--apply");

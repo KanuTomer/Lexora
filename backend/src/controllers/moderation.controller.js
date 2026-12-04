@@ -1,5 +1,5 @@
-const fileService = require("../services/fileService");
-const moderationUserService = require("../services/moderationUserService");
+const fileService = require("../services/file.service");
+const moderationUserService = require("../services/moderationUser.service");
 
 async function listFiles(req, res) {
   const result = await fileService.listFiles({ ...req.query, status: "pending" }, req.user);

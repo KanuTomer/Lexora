@@ -1,6 +1,6 @@
 const prisma = require("../prismaClient");
 
-function findColleges() {
+function listColleges() {
   return prisma.college.findMany({
     orderBy: { name: "asc" },
     include: {
@@ -12,12 +12,12 @@ function findColleges() {
   });
 }
 
-function findPrograms(filters = {}) {
+function listPrograms(query = {}) {
   return prisma.program.findMany({
-    where: { collegeId: filters.collegeId },
+    where: { collegeId: query.collegeId },
     orderBy: { name: "asc" },
     include: { course: { select: { id: true, name: true, code: true, collegeId: true } } },
   });
 }
 
-module.exports = { findColleges, findPrograms };
+module.exports = { listColleges, listPrograms };

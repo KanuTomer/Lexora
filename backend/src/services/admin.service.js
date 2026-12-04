@@ -1,19 +1,17 @@
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
-const adminRepository = require("../repositories/adminRepository");
-const auditService = require("./auditService");
-const { destroyAsset } = require("./cloudinaryService");
+const adminRepository = require("../repositories/admin.repository");
+const auditService = require("./audit.service");
+const { destroyAsset } = require("./cloudinary.service");
 const { validateUsername } = require("../utils/username");
+const { createHttpError } = require("../utils/http");
+const { buildPaginationMeta, hasPagination, parsePagination } = require("../utils/pagination");
+
+// Admin and subject lists page 20 at a time, up to 100.
+const PAGE_OPTIONS = { defaultLimit: 20, maxLimit: 100 };
 
 const allowedRoles = new Set(["user", "moderator", "admin"]);
 const allowedPrivileges = new Set(["restricted", "trusted"]);
-
-function createHttpError(message, statusCode, details) {
-  const error = new Error(message);
-  error.statusCode = statusCode;
-  error.details = details;
-  return error;
-}
 
 function normalizeString(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -32,37 +30,12 @@ function normalizeSlug(value) {
   return normalizeString(value).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
-function hasPagination(query = {}) {
-  return Object.prototype.hasOwnProperty.call(query, "page")
-    || Object.prototype.hasOwnProperty.call(query, "limit");
-}
-
-function parsePagination(query = {}) {
-  const page = Math.max(Number.parseInt(query.page, 10) || 1, 1);
-  const requestedLimit = Number.parseInt(query.limit, 10) || 20;
-  const limit = Math.min(Math.max(requestedLimit, 1), 100);
-  return { page, limit, skip: (page - 1) * limit, take: limit };
-}
-
-function buildPaginationMeta(total, page, limit) {
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  return {
-    total,
-    totalCount: total,
-    page,
-    limit,
-    totalPages,
-    hasMore: page < totalPages,
-    nextPage: page < totalPages ? page + 1 : null,
-  };
-}
-
 async function paginatedList(query, filters, findFn, countFn) {
   if (!hasPagination(query)) {
     return findFn(filters);
   }
 
-  const { page, limit, skip, take } = parsePagination(query);
+  const { page, limit, skip, take } = parsePagination(query, PAGE_OPTIONS);
   const [items, total] = await Promise.all([
     findFn({ ...filters, skip, take }),
     countFn(filters),
@@ -111,7 +84,7 @@ async function validateUserRelations({ collegeId, programId }) {
 function listUsers(query = {}) {
   if (!query.collegeId) {
     if (!hasPagination(query)) return [];
-    const { page, limit } = parsePagination(query);
+    const { page, limit } = parsePagination(query, PAGE_OPTIONS);
     return { data: [], meta: buildPaginationMeta(0, page, limit) };
   }
 
@@ -384,7 +357,7 @@ async function deleteCollege(actorId, id) {
 function listPrograms(query = {}) {
   if (!query.collegeId) {
     if (!hasPagination(query)) return [];
-    const { page, limit } = parsePagination(query);
+    const { page, limit } = parsePagination(query, PAGE_OPTIONS);
     return { data: [], meta: buildPaginationMeta(0, page, limit) };
   }
   return paginatedList(
@@ -398,7 +371,7 @@ function listPrograms(query = {}) {
 function listCourses(query = {}) {
   if (!query.collegeId) {
     if (!hasPagination(query)) return [];
-    const { page, limit } = parsePagination(query);
+    const { page, limit } = parsePagination(query, PAGE_OPTIONS);
     return { data: [], meta: buildPaginationMeta(0, page, limit) };
   }
   return paginatedList(
@@ -437,7 +410,7 @@ async function createCourse(actorId, payload = {}) {
 function listSemesters(query = {}) {
   if (!query.courseId) {
     if (!hasPagination(query)) return [];
-    const { page, limit } = parsePagination(query);
+    const { page, limit } = parsePagination(query, PAGE_OPTIONS);
     return { data: [], meta: buildPaginationMeta(0, page, limit) };
   }
   return paginatedList(
@@ -474,7 +447,7 @@ async function createSemester(actorId, payload = {}) {
 function listSubjects(query = {}) {
   if (!query.collegeId && !query.courseId) {
     if (!hasPagination(query)) return [];
-    const { page, limit } = parsePagination(query);
+    const { page, limit } = parsePagination(query, PAGE_OPTIONS);
     return { data: [], meta: buildPaginationMeta(0, page, limit) };
   }
 

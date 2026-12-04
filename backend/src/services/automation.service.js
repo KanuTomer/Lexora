@@ -1,5 +1,5 @@
 const prisma = require("../prismaClient");
-const auditService = require("./auditService");
+const auditService = require("./audit.service");
 
 const MAINTENANCE_COMPLETED_ACTION = "automation.maintenance.completed";
 

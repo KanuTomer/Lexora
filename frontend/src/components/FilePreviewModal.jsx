@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { ExternalLink, X } from "lucide-react";
-import { getFileUrl } from "../services/api.js";
+
 
 export default function FilePreviewModal({ file, onClose }) {
   const [previewFailed, setPreviewFailed] = useState(false);
   const previewUrl = useMemo(() => {
-    const url = getFileUrl(file?.fileUrl);
+    const url = file?.fileUrl;
     return url ? `${url}#toolbar=0` : null;
   }, [file?.fileUrl]);
 
@@ -36,7 +36,7 @@ export default function FilePreviewModal({ file, onClose }) {
             <button
               className="inline-flex h-9 items-center gap-2 rounded border border-line bg-white px-3 text-sm font-medium hover:bg-surface"
               type="button"
-              onClick={() => window.open(getFileUrl(file.fileUrl), "_blank", "noopener,noreferrer")}
+              onClick={() => window.open(file.fileUrl, "_blank", "noopener,noreferrer")}
             >
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
               Open in new tab
@@ -68,7 +68,7 @@ export default function FilePreviewModal({ file, onClose }) {
               <button
                 className="mt-4 inline-flex h-9 items-center gap-2 rounded border border-blue-700 bg-blue-700 px-3 text-sm font-medium text-white hover:bg-blue-800"
                 type="button"
-                onClick={() => window.open(getFileUrl(file.fileUrl), "_blank", "noopener,noreferrer")}
+                onClick={() => window.open(file.fileUrl, "_blank", "noopener,noreferrer")}
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 Open file

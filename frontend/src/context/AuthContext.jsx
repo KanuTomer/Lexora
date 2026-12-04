@@ -3,6 +3,10 @@ import { getMe } from "../services/api.js";
 
 const AuthContext = createContext(null);
 
+// Only the token is persisted; the user comes from /users/me. Older builds also stored
+// these keys, so clear them when they are found.
+const legacySessionKeys = ["userId", "role", "user"];
+
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoadingUser, setIsLoadingUser] = useState(Boolean(localStorage.getItem("token")));
@@ -18,16 +22,10 @@ export function AuthProvider({ children }) {
       setIsLoadingUser(true);
       const user = await getMe();
       setCurrentUser(user);
-      localStorage.setItem("userId", user.id);
-      localStorage.setItem("role", user.role);
-      localStorage.setItem("user", JSON.stringify(user));
       return user;
     } catch (error) {
       console.error("Failed to load current user", error);
       localStorage.removeItem("token");
-      localStorage.removeItem("userId");
-      localStorage.removeItem("role");
-      localStorage.removeItem("user");
       setCurrentUser(null);
       return null;
     } finally {
@@ -37,21 +35,16 @@ export function AuthProvider({ children }) {
 
   function setSession(session) {
     localStorage.setItem("token", session.token);
-    localStorage.setItem("userId", session.user.id);
-    localStorage.setItem("role", session.user.role);
-    localStorage.setItem("user", JSON.stringify(session.user));
     setCurrentUser(session.user);
   }
 
   function clearSession() {
     localStorage.removeItem("token");
-    localStorage.removeItem("userId");
-    localStorage.removeItem("role");
-    localStorage.removeItem("user");
     setCurrentUser(null);
   }
 
   useEffect(() => {
+    legacySessionKeys.forEach((key) => localStorage.removeItem(key));
     loadCurrentUser();
   }, []);
 

@@ -1,5 +1,5 @@
 const router = require("express").Router();
-const reportController = require("../controllers/reportController");
+const reportController = require("../controllers/report.controller");
 const { asyncHandler } = require("../middleware/asyncHandler");
 const { requireAuth } = require("../middleware/authMiddleware");
 

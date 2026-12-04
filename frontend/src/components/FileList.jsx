@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import PaginationControls from "./PaginationControls.jsx";
 import FilePreviewModal from "./FilePreviewModal.jsx";
-import { getFileUrl, incrementDownload, reportFile } from "../services/api.js";
+import { useAuth } from "../context/AuthContext.jsx";
+import { incrementDownload, reportFile } from "../services/api.js";
 
 const typeLabels = {
   notes: "Notes",
@@ -57,7 +58,8 @@ export default function FileList({
   const [reportingFile, setReportingFile] = useState(null);
   const [reportReason, setReportReason] = useState(reportReasons[0]);
   const [reportError, setReportError] = useState("");
-  const currentUserId = localStorage.getItem("userId");
+  const { currentUser } = useAuth();
+  const currentUserId = currentUser?.id ?? null;
   // Keyed per user so report flags do not leak between accounts on a shared browser.
   const reportedStorageKey = `reportedFileIds:${currentUserId ?? "anonymous"}`;
   const [reportedIds, setReportedIds] = useState(() => new Set(JSON.parse(localStorage.getItem(reportedStorageKey) ?? "[]")));
@@ -69,9 +71,9 @@ export default function FileList({
   function handleOpenFile(file) {
     // Open synchronously inside the click handler; opening after an await gets
     // treated as an unsolicited popup and blocked (notably by Safari).
-    window.open(getFileUrl(file.fileUrl), "_blank", "noopener,noreferrer");
+    window.open(file.fileUrl, "_blank", "noopener,noreferrer");
 
-    if (!localStorage.getItem("token")) {
+    if (!currentUser) {
       return;
     }
 
