@@ -10,6 +10,10 @@ const { notFoundHandler } = require("./middleware/notFoundHandler");
 
 const app = express();
 
+// Render sits one proxy hop in front of the app; trust it so req.ip (and therefore
+// rate limiting) uses the real client address instead of the proxy address.
+app.set("trust proxy", 1);
+
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false, frameguard: false }));
 app.use(cors({
   origin(origin, callback) {

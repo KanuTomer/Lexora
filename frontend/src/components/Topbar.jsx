@@ -21,16 +21,19 @@ export default function Topbar() {
 
   useEffect(() => {
     const term = searchValue.trim();
-    if (!term) {
+    const isOnSearchPage = location.pathname === "/search";
+    if (!term || (isOnSearchPage && searchParams.get("q") === term)) {
       return undefined;
     }
 
+    // While typing on the results page, replace the entry instead of pushing one per
+    // keystroke, so Back leaves search rather than stepping through partial queries.
     const timeoutId = window.setTimeout(() => {
-      navigate(`/search?q=${encodeURIComponent(term)}`);
+      navigate(`/search?q=${encodeURIComponent(term)}`, { replace: isOnSearchPage });
     }, 300);
 
     return () => window.clearTimeout(timeoutId);
-  }, [navigate, searchValue]);
+  }, [location.pathname, navigate, searchParams, searchValue]);
 
   useEffect(() => {
     function handleOutsideClick(event) {

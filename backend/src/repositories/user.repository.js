@@ -18,6 +18,7 @@ const publicSelect = {
 const privateSelect = {
   ...publicSelect,
   email: true,
+  deletedAt: true,
 };
 
 const listSelect = {
@@ -33,6 +34,7 @@ function buildUserWhere(filters = {}) {
     programId: filters.programId,
     role: filters.role,
     uploadPrivilege: filters.uploadPrivilege,
+    deletedAt: null,
   };
 }
 
@@ -95,6 +97,7 @@ async function findScopedUsers(scope) {
       collegeId: scope.collegeId,
       programId: scope.programId,
       role: "user",
+      deletedAt: null,
     },
     orderBy: { username: "asc" },
     select: privateSelect,
@@ -107,6 +110,7 @@ async function findScopedModerators(scope) {
       collegeId: scope.collegeId,
       programId: scope.programId,
       role: "moderator",
+      deletedAt: null,
     },
     orderBy: [{ name: "asc" }, { username: "asc" }],
     select: {

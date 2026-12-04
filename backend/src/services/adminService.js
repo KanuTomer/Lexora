@@ -1,6 +1,8 @@
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const adminRepository = require("../repositories/adminRepository");
 const auditService = require("./auditService");
+const { destroyAsset } = require("./cloudinaryService");
 const { validateUsername } = require("../utils/username");
 
 const allowedRoles = new Set(["user", "moderator", "admin"]);
@@ -282,8 +284,20 @@ async function deleteUser(actorId, id) {
     throw createHttpError("User not found", 404);
   }
 
-  const user = await adminRepository.deleteUser(id);
-  await auditService.logAction({ action: "admin.user.deleted", actorId, targetId: id });
+  // Random password nobody knows, so the anonymized account can never sign in again.
+  const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12);
+  const { user, avatarPublicId } = await adminRepository.softDeleteUser(id, passwordHash);
+  if (avatarPublicId) {
+    await destroyAsset(avatarPublicId).catch((error) => {
+      console.error("Failed to delete avatar of deleted user", error);
+    });
+  }
+  await auditService.logAction({
+    action: "admin.user.deleted",
+    actorId,
+    targetId: id,
+    metadata: { username: existing.username, softDelete: true },
+  });
   return user;
 }
 
@@ -351,6 +365,15 @@ async function deleteCollege(actorId, id) {
   const existing = await adminRepository.findCollegeById(id);
   if (!existing) {
     throw createHttpError("College not found", 404);
+  }
+
+  const dependencies = await adminRepository.countCollegeDependencies(id);
+  if (dependencies.files > 0 || dependencies.users > 0) {
+    throw createHttpError(
+      `Cannot delete this college: it still has ${dependencies.files} file(s), ${dependencies.users} user(s) and ${dependencies.courses} course(s). Move or remove them first.`,
+      409,
+      dependencies,
+    );
   }
 
   const college = await adminRepository.deleteCollege(id);
@@ -654,6 +677,15 @@ async function deleteSubject(actorId, id) {
   const existing = await adminRepository.findSubjectById(id);
   if (!existing) {
     throw createHttpError("Subject not found", 404);
+  }
+
+  const fileCount = existing._count?.files ?? 0;
+  if (fileCount > 0) {
+    throw createHttpError(
+      `Cannot delete this subject: it still has ${fileCount} file(s). Move or remove them first.`,
+      409,
+      { files: fileCount },
+    );
   }
 
   const subject = await adminRepository.deleteSubject(id);

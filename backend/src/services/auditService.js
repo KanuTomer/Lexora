@@ -1,13 +1,13 @@
 const auditRepository = require("../repositories/auditRepository");
-const SYSTEM_ACTOR_ID = "system";
 
+// Automation and other system actions are logged with a null actor.
 async function logAction({ action, actorId, targetId, metadata }) {
   return auditRepository.create({
     action,
-    actorId: actorId || SYSTEM_ACTOR_ID,
+    actorId: actorId || null,
     targetId: targetId || null,
     metadata: metadata || undefined,
   });
 }
 
-module.exports = { SYSTEM_ACTOR_ID, logAction };
+module.exports = { logAction };

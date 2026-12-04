@@ -13,7 +13,7 @@ async function requireAuth(req, res, next) {
   try {
     const payload = jwt.verify(token, jwtSecret);
     const user = await userRepository.findById(payload.userId, { includeEmail: true });
-    if (!user) {
+    if (!user || user.deletedAt) {
       return res.status(401).json({ message: "Invalid or expired token" });
     }
 

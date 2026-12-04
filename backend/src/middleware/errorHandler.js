@@ -1,3 +1,11 @@
+// Known Prisma request errors that come from bad input or conflicting state rather
+// than server faults. Anything else stays a 500.
+const prismaErrors = {
+  P2002: { statusCode: 409, message: "A record with these details already exists" },
+  P2003: { statusCode: 409, message: "This record is still referenced by other data" },
+  P2025: { statusCode: 404, message: "Record not found" },
+};
+
 function errorHandler(error, req, res, next) {
   if (res.headersSent) {
     return next(error);
@@ -20,7 +28,17 @@ function errorHandler(error, req, res, next) {
     error.message = "File too large (max 10MB)";
   }
 
+  const prismaError = error.name === "PrismaClientKnownRequestError" ? prismaErrors[error.code] : null;
+  if (prismaError && !error.statusCode) {
+    error.statusCode = prismaError.statusCode;
+    error.message = prismaError.message;
+  }
+
   const statusCode = error.statusCode || (isMulterError ? 400 : 500);
+
+  if (statusCode === 500 && process.env.NODE_ENV === "production") {
+    console.error("Unhandled request error:", error);
+  }
 
   const message =
     process.env.NODE_ENV === "production"

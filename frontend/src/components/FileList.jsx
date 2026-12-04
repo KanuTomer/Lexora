@@ -57,27 +57,27 @@ export default function FileList({
   const [reportingFile, setReportingFile] = useState(null);
   const [reportReason, setReportReason] = useState(reportReasons[0]);
   const [reportError, setReportError] = useState("");
-  const [reportedIds, setReportedIds] = useState(() => new Set(JSON.parse(localStorage.getItem("reportedFileIds") ?? "[]")));
+  const currentUserId = localStorage.getItem("userId");
+  // Keyed per user so report flags do not leak between accounts on a shared browser.
+  const reportedStorageKey = `reportedFileIds:${currentUserId ?? "anonymous"}`;
+  const [reportedIds, setReportedIds] = useState(() => new Set(JSON.parse(localStorage.getItem(reportedStorageKey) ?? "[]")));
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [previewFile, setPreviewFile] = useState(null);
   const showSubjectColumn = variant !== "subject";
-  const currentUserId = localStorage.getItem("userId");
   const showOwnerActions = Boolean(currentUserId && (onUpdateFile || onDeleteFile));
 
-  async function handleOpenFile(file) {
+  function handleOpenFile(file) {
+    // Open synchronously inside the click handler; opening after an await gets
+    // treated as an unsolicited popup and blocked (notably by Safari).
+    window.open(getFileUrl(file.fileUrl), "_blank", "noopener,noreferrer");
+
     if (!localStorage.getItem("token")) {
-      window.open(getFileUrl(file.fileUrl), "_blank", "noopener,noreferrer");
       return;
     }
 
-    try {
-      const updatedFile = await incrementDownload(file.id);
-      onDownload?.(updatedFile);
-      window.open(getFileUrl(updatedFile.fileUrl || file.fileUrl), "_blank", "noopener,noreferrer");
-    } catch (error) {
-      console.error("Failed to open file", error);
-      window.open(getFileUrl(file.fileUrl), "_blank", "noopener,noreferrer");
-    }
+    incrementDownload(file.id)
+      .then((updatedFile) => onDownload?.(updatedFile))
+      .catch((error) => console.error("Failed to record download", error));
   }
 
   function openPreview(event, file) {
@@ -154,7 +154,7 @@ export default function FileList({
       setReportedIds((currentIds) => {
         const nextIds = new Set(currentIds);
         nextIds.add(reportingFile.id);
-        localStorage.setItem("reportedFileIds", JSON.stringify(Array.from(nextIds)));
+        localStorage.setItem(reportedStorageKey, JSON.stringify(Array.from(nextIds)));
         return nextIds;
       });
       setReportingFile(null);

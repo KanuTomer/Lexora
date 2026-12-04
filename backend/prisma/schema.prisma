@@ -25,9 +25,11 @@ model User {
   bookmarks Bookmark[]
   reports   Report[]
   auditLogs AuditLog[] @relation("AuditActor")
+  deletedAt DateTime?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
+  @@index([deletedAt])
   @@map("users")
 }
 
@@ -203,11 +205,11 @@ model Report {
 model AuditLog {
   id        String   @id @default(cuid())
   action    String
-  actorId   String
+  actorId   String?
   targetId  String?
   metadata  Json?
   createdAt DateTime @default(now())
-  actor      User     @relation("AuditActor", fields: [actorId], references: [id], onDelete: Cascade)
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([action, createdAt])
   @@map("audit_logs")

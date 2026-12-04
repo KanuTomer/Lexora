@@ -133,7 +133,14 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/profile/:id" element={<Profile />} />
+        <Route
+          path="/profile/:id"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

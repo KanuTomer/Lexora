@@ -27,6 +27,7 @@ function buildUserWhere(filters = {}) {
     programId: filters.programId,
     role: filters.role,
     uploadPrivilege: filters.uploadPrivilege,
+    deletedAt: null,
   };
 }
 
@@ -45,7 +46,7 @@ function countUsers(filters = {}) {
 }
 
 function findUserById(id) {
-  return prisma.user.findUnique({ where: { id }, select: userSelect });
+  return prisma.user.findUnique({ where: { id, deletedAt: null }, select: userSelect });
 }
 
 function findUserByEmail(email) {
@@ -64,8 +65,29 @@ function updateUser(id, data) {
   return prisma.user.update({ where: { id }, data, select: userSelect });
 }
 
-function deleteUser(id) {
-  return prisma.user.delete({ where: { id }, select: userSelect });
+// Soft delete: the account is anonymized and locked, but its uploads and audit
+// history stay intact (files reference uploadedBy with onDelete: Restrict).
+function softDeleteUser(id, passwordHash) {
+  return prisma.$transaction(async (tx) => {
+    const { avatarPublicId } = await tx.user.findUniqueOrThrow({ where: { id }, select: { avatarPublicId: true } });
+    await tx.bookmark.deleteMany({ where: { userId: id } });
+    const user = await tx.user.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        username: `deleted.${id.slice(-12)}`,
+        email: `deleted+${id}@lexora.invalid`,
+        name: "Deleted user",
+        password: passwordHash,
+        role: "user",
+        uploadPrivilege: "restricted",
+        avatarUrl: null,
+        avatarPublicId: null,
+      },
+      select: userSelect,
+    });
+    return { user, avatarPublicId };
+  });
 }
 
 function findColleges(filters = {}) {
@@ -103,6 +125,15 @@ function createCollege(data) {
 
 function updateCollege(id, data) {
   return prisma.college.update({ where: { id }, data });
+}
+
+async function countCollegeDependencies(id) {
+  const [files, users, courses] = await Promise.all([
+    prisma.file.count({ where: { subject: { course: { collegeId: id } } } }),
+    prisma.user.count({ where: { collegeId: id, deletedAt: null } }),
+    prisma.course.count({ where: { collegeId: id } }),
+  ]);
+  return { files, users, courses };
 }
 
 function deleteCollege(id) {
@@ -390,7 +421,8 @@ module.exports = {
   countUsers,
   deleteCollege,
   deleteSubject,
-  deleteUser,
+  softDeleteUser,
+  countCollegeDependencies,
   findCollegeById,
   findCollegeByName,
   findCollegeBySlug,

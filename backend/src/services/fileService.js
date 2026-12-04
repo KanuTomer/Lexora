@@ -400,14 +400,10 @@ async function deleteFile(id, userId) {
 }
 
 async function deleteFileRecordAndAsset(file) {
-  const shouldDeleteSharedAsset = file.assetId
-    ? (await fileRepository.countByAssetId(file.assetId)) <= 1
-    : true;
+  const { orphanedPublicId } = await fileRepository.deleteWithOrphanedAsset(file);
 
-  await fileRepository.deleteById(file.id);
-
-  if (shouldDeleteSharedAsset && file.publicId) {
-    await destroyAsset(file.publicId).catch((error) => {
+  if (orphanedPublicId) {
+    await destroyAsset(orphanedPublicId).catch((error) => {
       console.error("Failed to delete Cloudinary asset", error);
     });
     return;

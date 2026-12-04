@@ -2,6 +2,19 @@ const dotenv = require("dotenv");
 
 dotenv.config();
 
+// Fail fast: without these the server would boot but every request would fail.
+const missingRequired = ["DATABASE_URL", "JWT_SECRET"].filter((name) => !process.env[name]);
+if (missingRequired.length > 0) {
+  throw new Error(`Missing required environment variables: ${missingRequired.join(", ")}`);
+}
+
+const missingCloudinary = ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"].filter(
+  (name) => !process.env[name],
+);
+if (missingCloudinary.length > 0) {
+  console.warn(`Cloudinary is not configured (missing ${missingCloudinary.join(", ")}); uploads will fail.`);
+}
+
 const configuredClientOrigins = process.env.CLIENT_ORIGIN
   ? process.env.CLIENT_ORIGIN.split(",").map((origin) => origin.trim()).filter(Boolean)
   : [];

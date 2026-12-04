@@ -53,10 +53,6 @@ function countMany(filters = {}) {
   return prisma.file.count({ where: buildWhere(filters) });
 }
 
-function countByAssetId(assetId) {
-  return prisma.file.count({ where: { assetId } });
-}
-
 function searchMany(filters = {}) {
   return prisma.file.findMany({
     where: filters.where,
@@ -107,27 +103,6 @@ function countStale(filters = {}) {
   return prisma.file.count({ where: buildWhere({ subjectWhere: filters.subjectWhere, isStale: true }) });
 }
 
-function markAutoApproved(cutoffDate) {
-  return prisma.file.updateMany({
-    where: {
-      status: "pending",
-      createdAt: { lt: cutoffDate },
-      reportsCount: 0,
-    },
-    data: { status: "approved" },
-  });
-}
-
-function markStale(cutoffDate) {
-  return prisma.file.updateMany({
-    where: {
-      updatedAt: { lt: cutoffDate },
-      isStale: false,
-    },
-    data: { isStale: true },
-  });
-}
-
 function findById(id, filters = {}) {
   const scopedWhere = buildWhere(filters);
   return prisma.file.findFirst({ where: { id, ...scopedWhere }, include });
@@ -161,27 +136,39 @@ function updateById(id, data) {
   });
 }
 
-function deleteById(id) {
-  return prisma.file.delete({ where: { id } });
+// Deletes a file and, when it was the last reference to its FileAsset, the asset row
+// too, in one transaction. Returns the asset publicId to destroy in Cloudinary, if any.
+function deleteWithOrphanedAsset(file) {
+  return prisma.$transaction(async (tx) => {
+    await tx.file.delete({ where: { id: file.id } });
+    if (!file.assetId) {
+      return { orphanedPublicId: file.publicId ?? null };
+    }
+
+    const remaining = await tx.file.count({ where: { assetId: file.assetId } });
+    if (remaining > 0) {
+      return { orphanedPublicId: null };
+    }
+
+    const asset = await tx.fileAsset.delete({ where: { id: file.assetId }, select: { publicId: true } });
+    return { orphanedPublicId: asset.publicId };
+  });
 }
 
 module.exports = {
   findMany,
   countMany,
-  countByAssetId,
   searchMany,
   countSearch,
   findReported,
   countReported,
   findStale,
   countStale,
-  markAutoApproved,
-  markStale,
   findById,
   findAssetByHash,
   create,
   createAsset,
   incrementDownloads,
   updateById,
-  deleteById,
+  deleteWithOrphanedAsset,
 };

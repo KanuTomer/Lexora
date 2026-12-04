@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { login } from "../services/api.js";
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const sessionExpired = searchParams.get("expired") === "1";
   const { setSession } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -20,7 +22,11 @@ export default function Login() {
       setIsSubmitting(true);
       const session = await login({ username: username.trim().toLowerCase(), password });
       setSession(session);
-      const from = location.state?.from?.pathname;
+      // "from" comes from ProtectedRoute state or the expired-session redirect; only
+      // same-site paths are accepted so the parameter cannot redirect off-site.
+      const fromQuery = searchParams.get("from");
+      const safeFromQuery = fromQuery?.startsWith("/") && !fromQuery.startsWith("//") ? fromQuery : null;
+      const from = location.state?.from?.pathname || safeFromQuery;
       const target = session.user?.role === "admin" ? "/admin" : from || "/dashboard";
       navigate(target, { replace: true });
     } catch (loginError) {
@@ -36,6 +42,11 @@ export default function Login() {
       <form className="w-full max-w-md rounded border border-line bg-white p-5" onSubmit={handleSubmit}>
         <h1 className="text-2xl font-semibold">Log in</h1>
         <p className="mt-1 text-sm text-muted">Continue to Lexora.</p>
+        {sessionExpired && !error ? (
+          <p className="mt-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            Your session has expired. Please log in again.
+          </p>
+        ) : null}
         {error ? <p className="mt-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
         <div className="mt-4 space-y-4">
           <div>

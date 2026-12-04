@@ -23,6 +23,27 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const sessionKeys = ["token", "userId", "role", "user"];
+
+// An expired or revoked token makes every call fail with 401. Clear the session and
+// send the user to login once, keeping where they were so they can come back.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const sentToken = Boolean(error.config?.headers?.Authorization);
+    const isAuthRequest = error.config?.url?.startsWith("/auth/");
+    if (error.response?.status === 401 && sentToken && !isAuthRequest) {
+      sessionKeys.forEach((key) => localStorage.removeItem(key));
+      if (window.location.pathname !== "/login") {
+        const from = `${window.location.pathname}${window.location.search}`;
+        window.location.assign(`/login?expired=1&from=${encodeURIComponent(from)}`);
+      }
+    }
+
+    return Promise.reject(error);
+  },
+);
+
 export async function signup(payload) {
   const response = await api.post("/auth/signup", payload);
   return response.data.data;
