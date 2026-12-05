@@ -35,7 +35,8 @@ model User {
   username        String          @unique
   name            String?
   email           String          @unique
-  password        String
+  password        String?
+  googleId        String?         @unique
   role            Role            @default(user)
   uploadPrivilege UploadPrivilege @default(restricted)
   avatarUrl       String?

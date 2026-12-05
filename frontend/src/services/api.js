@@ -42,6 +42,11 @@ export async function login(payload) {
   return response.data.data;
 }
 
+export async function googleSignIn(credential) {
+  const response = await api.post("/auth/google", { credential });
+  return response.data.data;
+}
+
 export async function logout() {
   await api.post("/auth/logout");
 }

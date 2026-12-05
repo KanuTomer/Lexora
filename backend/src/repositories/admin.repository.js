@@ -79,6 +79,8 @@ function softDeleteUser(id, passwordHash) {
         email: `deleted+${id}@lexora.invalid`,
         name: "Deleted user",
         password: passwordHash,
+        // Unlinked so the same Google account can sign up again as a new user.
+        googleId: null,
         role: "user",
         uploadPrivilege: "restricted",
         avatarUrl: null,

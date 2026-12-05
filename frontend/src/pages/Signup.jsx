@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthShell from "../components/AuthShell.jsx";
+import GoogleSignIn from "../components/GoogleSignIn.jsx";
 import Button from "../components/ui/Button.jsx";
 import { Alert, Field, inputClass } from "../components/ui/Field.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -54,7 +55,8 @@ export default function Signup() {
         </>
       }
     >
-      <form className="space-y-4" onSubmit={handleSubmit}>
+      <GoogleSignIn text="signup_with" />
+      <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
         {error ? <Alert>{error}</Alert> : null}
         <Field
           label="Username"

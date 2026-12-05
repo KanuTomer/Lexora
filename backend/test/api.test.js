@@ -49,6 +49,19 @@ require.cache[require.resolve("../src/services/email.service")] = {
   },
 };
 
+// Google sign-in: the token verifier is faked. A test credential is the JSON of the
+// claims Google would return, and "invalid" fails like a forged or expired token.
+const google = { enabled: true };
+require.cache[require.resolve("../src/utils/googleToken")] = {
+  exports: {
+    isGoogleSignInEnabled: () => google.enabled,
+    async verifyGoogleIdToken(idToken) {
+      if (idToken === "invalid") throw new Error("Invalid token signature");
+      return JSON.parse(idToken);
+    },
+  },
+};
+
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const request = require("supertest");
@@ -610,6 +623,83 @@ describe("admin insights", () => {
   test("insights are admin-only", async () => {
     await api.get("/api/admin/analytics").set(auth(ctx.moderatorA)).expect(403);
     await api.get("/api/admin/audit-logs").set(auth(ctx.reader)).expect(403);
+  });
+});
+
+describe("google sign-in", () => {
+  // Its own client IP, so these calls don't share the auth rate limit with the rest.
+  const clientIp = "203.0.113.60";
+  const signIn = (claims) =>
+    api
+      .post("/api/auth/google")
+      .set("X-Forwarded-For", clientIp)
+      .send({ credential: typeof claims === "string" ? claims : JSON.stringify({ email_verified: true, ...claims }) });
+
+  test("a new Google account is created verified, without a password", async () => {
+    const res = await signIn({ sub: `${run}-g-new`, email: `${run}.new@gmail.test`, name: "Google Student", picture: "https://lh3.example.test/p.png" }).expect(201);
+    assert.equal(res.body.data.isNewUser, true);
+    assert.equal(res.body.data.user.username, `${run}.new`);
+    assert.ok(res.body.data.user.emailVerifiedAt);
+    assert.ok(sessionCookie(res), "no session cookie");
+
+    const stored = await prisma.user.findUnique({ where: { id: res.body.data.user.id } });
+    assert.equal(stored.password, null);
+    assert.equal(stored.googleId, `${run}-g-new`);
+    assert.equal(stored.name, "Google Student");
+    assert.equal(stored.avatarUrl, "https://lh3.example.test/p.png");
+    ctx.googleUser = stored;
+
+    const again = await signIn({ sub: `${run}-g-new`, email: `${run}.new@gmail.test` }).expect(200);
+    assert.equal(again.body.data.isNewUser, false);
+    assert.equal(again.body.data.user.id, stored.id);
+  });
+
+  test("password login is refused for a Google-only account", async () => {
+    const res = await api
+      .post("/api/auth/login")
+      .set("X-Forwarded-For", clientIp)
+      .send({ username: ctx.googleUser.username, password: "anything123" })
+      .expect(401);
+    assert.match(res.body.message, /Google/);
+  });
+
+  test("a verified Google email signs into the existing account and links it", async () => {
+    const existing = await createUser("linkme");
+    const res = await signIn({ sub: `${run}-g-link`, email: existing.email.toUpperCase() }).expect(200);
+    assert.equal(res.body.data.isNewUser, false);
+    assert.equal(res.body.data.user.id, existing.id);
+    const stored = await prisma.user.findUnique({ where: { id: existing.id } });
+    assert.equal(stored.googleId, `${run}-g-link`);
+    assert.ok(stored.emailVerifiedAt);
+
+    // The password keeps working alongside Google.
+    await api.post("/api/auth/login").set("X-Forwarded-For", clientIp).send({ username: existing.username, password: "password123" }).expect(200);
+  });
+
+  test("an email already linked to another Google account is a 409", async () => {
+    await signIn({ sub: `${run}-g-other`, email: `${run}.new@gmail.test` }).expect(409);
+  });
+
+  test("a taken username gets a numeric suffix", async () => {
+    const taken = await createUser("taken");
+    const res = await signIn({ sub: `${run}-g-taken`, email: `${taken.username}@other.test` }).expect(201);
+    assert.match(res.body.data.user.username, new RegExp(`^${taken.username}[0-9]{4}$`));
+  });
+
+  test("unverified emails, bad tokens and missing credentials are rejected", async () => {
+    await signIn({ sub: `${run}-g-unverified`, email: `${run}.unverified@gmail.test`, email_verified: false }).expect(401);
+    assert.equal(await prisma.user.findUnique({ where: { email: `${run}.unverified@gmail.test` } }), null);
+    await signIn("invalid").expect(401);
+    await api.post("/api/auth/google").set("X-Forwarded-For", clientIp).send({}).expect(400);
+  });
+
+  test("answers 503 when Google sign-in isn't configured", async () => {
+    google.enabled = false;
+    try {
+      await signIn({ sub: `${run}-g-off`, email: `${run}.off@gmail.test` }).expect(503);
+    } finally {
+      google.enabled = true;
+    }
   });
 });
 

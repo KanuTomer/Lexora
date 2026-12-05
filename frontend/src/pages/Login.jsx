@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import AuthShell from "../components/AuthShell.jsx";
+import GoogleSignIn from "../components/GoogleSignIn.jsx";
 import Button from "../components/ui/Button.jsx";
 import { Alert, Field, inputClass } from "../components/ui/Field.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { loginTarget } from "../lib/loginTarget.js";
 import { login } from "../services/api.js";
 
 export default function Login() {
@@ -25,13 +27,7 @@ export default function Login() {
       setIsSubmitting(true);
       const session = await login({ username: username.trim().toLowerCase(), password });
       setSession(session);
-      // "from" comes from ProtectedRoute state or the expired-session redirect; only
-      // same-site paths are accepted so the parameter cannot redirect off-site.
-      const fromQuery = searchParams.get("from");
-      const safeFromQuery = fromQuery?.startsWith("/") && !fromQuery.startsWith("//") ? fromQuery : null;
-      const from = location.state?.from?.pathname || safeFromQuery;
-      const target = session.user?.role === "admin" ? "/admin" : from || "/dashboard";
-      navigate(target, { replace: true });
+      navigate(loginTarget(session.user, location, searchParams), { replace: true });
     } catch (loginError) {
       console.error("Login failed", loginError);
       setError(loginError.response?.data?.message ?? "Login failed");
@@ -53,8 +49,9 @@ export default function Login() {
         </>
       }
     >
-      <form className="space-y-4" onSubmit={handleSubmit}>
-        {sessionExpired && !error ? <Alert tone="warning">Your session has expired. Please log in again.</Alert> : null}
+      {sessionExpired && !error ? <Alert tone="warning" className="mb-4">Your session has expired. Please log in again.</Alert> : null}
+      <GoogleSignIn />
+      <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
         {error ? <Alert>{error}</Alert> : null}
         <Field label="Username" htmlFor="username">
           <input

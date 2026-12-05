@@ -9,8 +9,9 @@ import { getColleges, getPrograms, updateMyDetails } from "../services/api.js";
 
 export default function SignupDetails() {
   const navigate = useNavigate();
-  const { setCurrentUser } = useAuth();
-  const [name, setName] = useState("");
+  const { currentUser, setCurrentUser } = useAuth();
+  // Google sign-ups arrive with their Google name already filled in.
+  const [name, setName] = useState(currentUser?.name ?? "");
   const [collegeId, setCollegeId] = useState("");
   const [programId, setProgramId] = useState("");
   const [error, setError] = useState("");

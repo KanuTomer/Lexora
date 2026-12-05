@@ -47,6 +47,7 @@ Lexora is a study-material library for college classes. Students share notes, as
 
 **Accounts and security**
 
+- Sign in with Google next to username and password. Google accounts count as verified, and a Google sign-in whose verified email matches an existing account signs into that account.
 - Sessions in an httpOnly, SameSite=Lax cookie. The frontend never sees a token.
 - Email verification and password reset through [Resend](https://resend.com). Reset links are single-use and stored only as SHA-256 hashes.
 - Tenant isolation: students only see their own college's subjects and files.
@@ -79,7 +80,8 @@ Browser (React SPA on Vercel)
 Express API on Render ── Prisma ──► PostgreSQL on Neon
    │
    ├── Cloudinary (file and avatar storage, PDF page thumbnails)
-   └── Resend (verification and password-reset email)
+   ├── Resend (verification and password-reset email)
+   └── Google (ID-token checks for Google sign-in)
 
 GitHub Actions: API tests against production, integration tests against a throwaway
 Postgres, and a daily maintenance call (stale-file flags, auto-approvals, cleanup).
@@ -90,7 +92,7 @@ Postgres, and a daily maintenance call (stale-file flags, auto-approvals, cleanu
 | Frontend | React 19, React Router 7, TanStack Query 5, Tailwind CSS 3, Vite 8, lucide-react |
 | Backend | Node.js 22, Express 5, Prisma 7 (`@prisma/adapter-pg`), Multer, Helmet, express-rate-limit |
 | Data | PostgreSQL 17 (Neon) with full-text search |
-| Services | Cloudinary, Resend |
+| Services | Cloudinary, Resend, Google Identity Services |
 | Tooling | ESLint 9 (with the React Compiler rules), Node test runner with Supertest, Newman |
 
 The backend is layered as routes → controllers → services → repositories, with files named `<area>.<layer>.js`. Every write by an admin, a moderator or the scheduler is recorded in the audit log.
@@ -103,6 +105,7 @@ The backend is layered as routes → controllers → services → repositories, 
 - A PostgreSQL database. A free [Neon](https://neon.tech) project works, as does a local Postgres.
 - A [Cloudinary](https://cloudinary.com) account for uploads
 - Optionally, a [Resend](https://resend.com) API key for email
+- Optionally, a Google Cloud OAuth Web client for Google sign-in, with your frontend origins (for example `http://localhost:5173`) as authorized JavaScript origins
 
 ### 1. Clone
 
@@ -153,12 +156,13 @@ Backend variables (`backend/.env`):
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | For uploads | File and avatar storage |
 | `CLIENT_ORIGIN` | In production | Comma-separated frontend origins allowed by CORS (localhost:5173 is always allowed) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | No | Turns on email verification and password reset. Without them, verification is skipped and self-service password reset is off; admins can set a new password from the Users page. |
+| `GOOGLE_CLIENT_ID` | No | OAuth Web client ID for Google sign-in. Leave unset to turn it off. The client secret is not used. |
 | `APP_URL` | No | Frontend URL used in email links. Defaults to the first `CLIENT_ORIGIN`. |
 | `TRUST_PROXY_HOPS` | No | Number of proxies in front of the API, used for client IPs in rate limits. Defaults to 2 (Vercel and Render). |
 | `MAINTENANCE_TOKEN` | No | Shared secret for `POST /api/internal/maintenance`. Leave unset to disable the endpoint. |
 | `PORT` | No | Defaults to 4000 |
 
-Frontend variables (`frontend/.env`): `API_PROXY_TARGET` (development only).
+Frontend variables (`frontend/.env`): `VITE_GOOGLE_CLIENT_ID` (the same client ID; the Google button is hidden without it) and `API_PROXY_TARGET` (development only).
 
 ## Testing
 
@@ -176,7 +180,7 @@ npm run build
 
 The integration suite covers:
 
-- authentication, cookie sessions, email verification and password reset;
+- authentication, Google sign-in, cookie sessions, email verification and password reset;
 - tenant isolation;
 - the upload and moderation flow, deduplication and file-format checks;
 - ratings, comments and notifications;

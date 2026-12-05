@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const prisma = require("../prismaClient");
@@ -6,6 +7,7 @@ const { uploadBuffer } = require("./cloudinary.service");
 const { validateUsername } = require("../utils/username");
 const { createHttpError } = require("../utils/http");
 const { sendVerificationEmail } = require("./account.service");
+const { isGoogleSignInEnabled, verifyGoogleIdToken } = require("../utils/googleToken");
 
 function debugLog(...args) {
   if (process.env.NODE_ENV !== "production") {
@@ -147,6 +149,9 @@ async function login(payload = {}) {
   }
 
   const user = await prisma.user.findUnique({ where: { username } });
+  if (user && !user.password && user.googleId && !user.deletedAt) {
+    throw createHttpError("This account signs in with Google. Use the Google button instead.", 401);
+  }
   if (!user || !user.password || user.deletedAt) {
     throw createHttpError("Invalid credentials", 401);
   }
@@ -162,4 +167,101 @@ async function login(payload = {}) {
   };
 }
 
-module.exports = { login, signup };
+// A username for a new Google account, built from the email's local part. Usernames
+// are public, so a random suffix is added only when the plain one is taken.
+async function availableUsername(email) {
+  let base = email.split("@")[0].toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 24);
+  if (base.length < 3) {
+    base = `user${base}`;
+  }
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const candidate = attempt === 0 ? base : `${base}${crypto.randomInt(1000, 10000)}`;
+    const taken = await prisma.user.findUnique({ where: { username: candidate }, select: { id: true } });
+    if (!taken) {
+      return candidate;
+    }
+  }
+  return `user${crypto.randomBytes(6).toString("hex")}`;
+}
+
+// Sign in (or sign up) with a Google ID token from Google Identity Services. A Google
+// account is matched by its subject ID first, then linked to an existing account with
+// the same verified email; otherwise a new, already verified account is created and
+// the client sends the user on to pick their college.
+async function googleSignIn(credential) {
+  if (!isGoogleSignInEnabled()) {
+    throw createHttpError("Google sign-in isn't available", 503);
+  }
+  if (typeof credential !== "string" || !credential) {
+    throw createHttpError("Google credential is required", 400);
+  }
+
+  let profile;
+  try {
+    profile = await verifyGoogleIdToken(credential);
+  } catch (error) {
+    debugLog("[google] token verification failed", error.message);
+    throw createHttpError("Google sign-in failed. Please try again.", 401);
+  }
+
+  const email = typeof profile?.email === "string" ? profile.email.trim().toLowerCase() : "";
+  const emailVerified = profile?.email_verified === true || profile?.email_verified === "true";
+  if (!profile?.sub || !email) {
+    throw createHttpError("Google sign-in failed. Please try again.", 401);
+  }
+  if (!emailVerified) {
+    throw createHttpError("Your Google account's email address isn't verified", 401);
+  }
+
+  let user = await prisma.user.findUnique({ where: { googleId: profile.sub } });
+  let isNewUser = false;
+
+  if (!user) {
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      if (existing.deletedAt) {
+        throw createHttpError("Invalid credentials", 401);
+      }
+      if (existing.googleId) {
+        throw createHttpError("This email is linked to a different Google account", 409);
+      }
+      user = await prisma.user.update({
+        where: { id: existing.id },
+        data: { googleId: profile.sub, emailVerifiedAt: existing.emailVerifiedAt ?? new Date() },
+      });
+    } else {
+      try {
+        user = await prisma.user.create({
+          data: {
+            username: await availableUsername(email),
+            email,
+            name: typeof profile.name === "string" ? profile.name.trim().slice(0, 100) || null : null,
+            googleId: profile.sub,
+            password: null,
+            emailVerifiedAt: new Date(),
+            avatarUrl: typeof profile.picture === "string" ? profile.picture : null,
+          },
+        });
+      } catch (error) {
+        if (error.code === "P2002") {
+          throw createHttpError("Google sign-in failed. Please try again.", 409);
+        }
+        throw error;
+      }
+      isNewUser = true;
+    }
+  }
+
+  if (user.deletedAt) {
+    throw createHttpError("Invalid credentials", 401);
+  }
+
+  return {
+    token: signToken(user),
+    user: sanitizeUser(user),
+    isNewUser,
+  };
+}
+
+module.exports = { googleSignIn, login, signup };
+

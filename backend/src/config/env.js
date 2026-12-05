@@ -31,6 +31,8 @@ module.exports = {
   baseUrl: process.env.BASE_URL,
   clientOrigin: process.env.CLIENT_ORIGIN,
   clientOrigins,
+  // OAuth Web client ID for Google sign-in. Not secret; leave unset to turn Google sign-in off.
+  googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
   jwtSecret: process.env.JWT_SECRET,
   nodeEnv: process.env.NODE_ENV || "development",
 };
