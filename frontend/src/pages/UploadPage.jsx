@@ -8,14 +8,16 @@ import { useFeedback } from "../components/ui/Feedback.jsx";
 import { Alert, Field, inputClass, selectClass } from "../components/ui/Field.jsx";
 import { PageHeader } from "../components/ui/States.jsx";
 import { cx } from "../components/ui/cx.js";
-import { formatBytes } from "../components/files/fileUtils.js";
+import { formatBytes, uploadAccept } from "../components/files/fileUtils.js";
 import { useAcademic } from "../context/AcademicContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { invalidateFileData } from "../lib/queryClient.js";
 import { uploadFile } from "../services/api.js";
 
 const maxFileSize = 10 * 1024 * 1024;
-const allowedTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
+// Browsers report Office and ZIP types inconsistently, so check the extension here;
+// the server checks the file's contents.
+const allowedExtensions = /\.(pdf|png|jpe?g|docx|pptx|zip)$/i;
 
 function titleFromFilename(name) {
   return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
@@ -57,8 +59,8 @@ export default function UploadPage() {
     if (!nextFile) {
       return;
     }
-    if (!allowedTypes.has(nextFile.type)) {
-      setError("Only PDF, PNG and JPG files can be uploaded.");
+    if (!allowedExtensions.test(nextFile.name)) {
+      setError("Upload a PDF, PNG, JPG, DOCX, PPTX or ZIP file.");
       return;
     }
     if (nextFile.size > maxFileSize) {
@@ -162,7 +164,7 @@ export default function UploadPage() {
               <Button className="mt-2" variant="secondary" size="sm" onClick={() => inputRef.current?.click()}>
                 Choose a file
               </Button>
-              <p className="mt-2 text-xs text-muted">PDF, PNG or JPG, up to 10 MB</p>
+              <p className="mt-2 text-xs text-muted">PDF, PNG, JPG, DOCX, PPTX or ZIP, up to 10 MB</p>
             </>
           )}
           <input
@@ -170,7 +172,7 @@ export default function UploadPage() {
             id="file"
             className="sr-only"
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+            accept={uploadAccept}
             onChange={(event) => {
               chooseFile(event.target.files?.[0]);
               event.target.value = "";

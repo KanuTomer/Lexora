@@ -18,16 +18,33 @@ process.env.MAINTENANCE_TOKEN = "test-maintenance-token";
 process.env.NODE_ENV = "test";
 
 // Fake Cloudinary: records uploads and deletions instead of calling the API.
-const cloudinary = { uploads: 0, destroyed: [] };
+const cloudinary = { uploads: 0, destroyed: [], lastOptions: null };
 require.cache[require.resolve("../src/services/cloudinary.service")] = {
   exports: {
-    async uploadBuffer() {
+    async uploadBuffer(buffer, folder, options = {}) {
       cloudinary.uploads += 1;
+      cloudinary.lastOptions = options;
       const id = `test/${Date.now()}-${cloudinary.uploads}`;
       return { public_id: id, secure_url: `https://cdn.example.test/${id}` };
     },
     async destroyAsset(publicId) {
       cloudinary.destroyed.push(publicId);
+    },
+  },
+};
+
+// Email: off by default (as when Resend isn't configured); the account tests switch it
+// on and read the links out of the captured messages.
+const realEmail = require("../src/services/email.service");
+const email = { enabled: false, sent: [] };
+require.cache[require.resolve("../src/services/email.service")] = {
+  exports: {
+    actionEmail: realEmail.actionEmail,
+    isEmailEnabled: () => email.enabled,
+    async sendEmail(message) {
+      if (!email.enabled) return { sent: false };
+      email.sent.push(message);
+      return { sent: true };
     },
   },
 };
@@ -60,15 +77,24 @@ async function createUser(name, data) {
   });
 }
 
-function upload(user, { title, subjectId, content, fileType = "notes" }) {
+function upload(user, { title, subjectId, content, fileType = "notes", buffer, filename = "notes.pdf", contentType = "application/pdf" }) {
   return api
     .post("/api/files/upload")
     .set(auth(user))
     .field("title", title)
     .field("subjectId", subjectId)
     .field("fileType", fileType)
-    .attach("file", pdf(content), { filename: "notes.pdf", contentType: "application/pdf" });
+    .attach("file", buffer ?? pdf(content), { filename, contentType });
 }
+
+// The token from the last captured email whose link goes to `path`.
+function tokenFromEmail(path) {
+  const message = [...email.sent].reverse().find((entry) => entry.text.includes(path));
+  assert.ok(message, `no email linking to ${path}`);
+  return new URL(message.text.match(/https?:\/\/\S+/)[0]).searchParams.get("token");
+}
+
+const sessionCookie = (res) => (res.headers["set-cookie"] ?? []).find((cookie) => cookie.startsWith("lexora_session="));
 
 function importCollege(key) {
   return api
@@ -317,6 +343,273 @@ describe("enums", () => {
   test("role changes reject unknown roles", async () => {
     const res = await api.patch(`/api/admin/users/${ctx.studentB.id}/role`).set(auth(ctx.admin)).send({ role: "superuser" });
     assert.equal(res.status, 400);
+  });
+});
+
+describe("cookie sessions", () => {
+  test("login sets an httpOnly session cookie that authenticates", async () => {
+    ctx.reader = await createUser("reader", { collegeId: ctx.A.college.id, programId: ctx.A.program.id, emailVerifiedAt: new Date() });
+    const login = await api.post("/api/auth/login").send({ username: ctx.reader.username, password: "password123" }).expect(200);
+    const cookie = sessionCookie(login);
+    assert.ok(cookie, "no session cookie");
+    assert.match(cookie, /HttpOnly/i);
+    assert.match(cookie, /SameSite=Lax/i);
+
+    const me = await api.get("/api/users/me").set("Cookie", cookie.split(";")[0]).expect(200);
+    assert.equal(me.body.data.id, ctx.reader.id);
+    assert.equal(me.body.data.emailVerificationRequired, false);
+  });
+
+  test("logout clears the cookie", async () => {
+    const res = await api.post("/api/auth/logout").expect(204);
+    assert.match(sessionCookie(res) ?? "", /lexora_session=;|Expires=Thu, 01 Jan 1970/i);
+  });
+
+  test("a legacy bearer token is upgraded to a cookie on request", async () => {
+    const plain = await api.get("/api/users/me").set(auth(ctx.reader)).expect(200);
+    assert.equal(sessionCookie(plain), undefined);
+    const upgraded = await api.get("/api/users/me").set(auth(ctx.reader)).set("X-Session-Upgrade", "1").expect(200);
+    assert.ok(sessionCookie(upgraded));
+  });
+
+  test("requests without a session are 401", async () => {
+    await api.get("/api/users/me").expect(401);
+    await api.get("/api/users/me").set("Cookie", "lexora_session=garbage").expect(401);
+  });
+});
+
+describe("email verification and password reset", () => {
+  before(() => {
+    email.enabled = true;
+  });
+  after(() => {
+    email.enabled = false;
+  });
+
+  test("unverified accounts can't upload while email is on", async () => {
+    ctx.newcomer = await createUser("newcomer", { collegeId: ctx.A.college.id, programId: ctx.A.program.id, uploadPrivilege: "trusted" });
+    const me = await api.get("/api/users/me").set(auth(ctx.newcomer)).expect(200);
+    assert.equal(me.body.data.emailVerificationRequired, true);
+    assert.equal(me.body.data.emailVerifiedAt, null);
+    const res = await upload(ctx.newcomer, { title: "Too early", subjectId: ctx.A.subject.id, content: "early" });
+    assert.equal(res.status, 403, JSON.stringify(res.body));
+  });
+
+  test("resend emails a link that verifies the address once", async () => {
+    await api.post("/api/auth/verify-email/resend").set(auth(ctx.newcomer)).expect(202);
+    const token = tokenFromEmail("/verify-email");
+
+    await api.post("/api/auth/verify-email").send({ token: "x".repeat(40) }).expect(400);
+    const res = await api.post("/api/auth/verify-email").send({ token });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    await api.post("/api/auth/verify-email").send({ token }).expect(400);
+
+    const user = await prisma.user.findUnique({ where: { id: ctx.newcomer.id } });
+    assert.ok(user.emailVerifiedAt);
+    await upload(ctx.newcomer, { title: "Now allowed", subjectId: ctx.A.subject.id, content: "verified" }).expect(201);
+  });
+
+  test("forgot-password answers the same for unknown addresses", async () => {
+    const before = email.sent.length;
+    await api.post("/api/auth/forgot-password").send({ email: `${run}_nobody@example.test` }).expect(202);
+    assert.equal(email.sent.length, before);
+    await api.post("/api/auth/forgot-password").send({ email: ctx.reader.email }).expect(202);
+    assert.equal(email.sent.length, before + 1);
+  });
+
+  test("the reset link sets a new password once", async () => {
+    const token = tokenFromEmail("/reset-password");
+    await api.post("/api/auth/reset-password").send({ token, password: "short" }).expect(400);
+    await api.post("/api/auth/reset-password").send({ token, password: "a-new-password" }).expect(200);
+    await api.post("/api/auth/reset-password").send({ token, password: "another-password" }).expect(400);
+
+    await api.post("/api/auth/login").send({ username: ctx.reader.username, password: "password123" }).expect(401);
+    await api.post("/api/auth/login").send({ username: ctx.reader.username, password: "a-new-password" }).expect(200);
+  });
+});
+
+describe("file formats", () => {
+  const zipBytes = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from(`zip ${run}`)]);
+  const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  test("ZIP and DOCX uploads are stored as raw assets with their format", async () => {
+    const zip = await upload(ctx.moderatorA, { title: "Lab files", subjectId: ctx.A.subject.id, buffer: zipBytes, filename: "lab.zip", contentType: "application/zip" });
+    assert.equal(zip.status, 201, JSON.stringify(zip.body));
+    assert.equal(zip.body.data.format, "zip");
+    assert.equal(cloudinary.lastOptions.format, "zip");
+
+    const docxBytes = Buffer.concat([zipBytes, Buffer.from("docx")]);
+    const docx = await upload(ctx.moderatorA, { title: "Essay", subjectId: ctx.A.subject.id, buffer: docxBytes, filename: "essay.docx", contentType: docxType });
+    assert.equal(docx.status, 201, JSON.stringify(docx.body));
+    assert.equal(docx.body.data.format, "docx");
+  });
+
+  test("content that doesn't match the extension is rejected", async () => {
+    const res = await upload(ctx.moderatorA, { title: "Fake zip", subjectId: ctx.A.subject.id, content: "pdf really", filename: "fake.zip", contentType: "application/zip" });
+    assert.equal(res.status, 400, JSON.stringify(res.body));
+  });
+
+  test("unsupported types are rejected", async () => {
+    const res = await upload(ctx.moderatorA, { title: "Program", subjectId: ctx.A.subject.id, buffer: Buffer.from("MZ binary"), filename: "setup.exe", contentType: "application/x-msdownload" });
+    assert.ok([400, 415].includes(res.status), `got ${res.status}`);
+  });
+});
+
+describe("ratings, comments and notifications", () => {
+  before(async () => {
+    const res = await upload(ctx.moderatorA, { title: "Community notes", subjectId: ctx.A.subject.id, content: `community ${run}` }).expect(201);
+    ctx.sharedFile = res.body.data;
+  });
+
+  test("ratings keep running totals and one vote per user", async () => {
+    const rate = (user, value) => api.put(`/api/files/${ctx.sharedFile.id}/rating`).set(auth(user)).send({ value });
+
+    await rate(ctx.moderatorA, 5).expect(400);
+    await rate(ctx.reader, 0).expect(400);
+    await rate(ctx.reader, 6).expect(400);
+
+    const first = await rate(ctx.reader, 4).expect(200);
+    assert.deepEqual([first.body.data.ratingCount, first.body.data.ratingTotal, first.body.data.myRating], [1, 4, 4]);
+    const changed = await rate(ctx.reader, 2).expect(200);
+    assert.deepEqual([changed.body.data.ratingCount, changed.body.data.ratingTotal], [1, 2]);
+    await rate(ctx.newcomer, 5).expect(200);
+
+    const file = await api.get(`/api/files/${ctx.sharedFile.id}`).set(auth(ctx.reader)).expect(200);
+    assert.equal(file.body.data.myRating, 2);
+    assert.equal(file.body.data.ratingTotal, 7);
+
+    const removed = await api.delete(`/api/files/${ctx.sharedFile.id}/rating`).set(auth(ctx.reader)).expect(200);
+    assert.deepEqual([removed.body.data.ratingCount, removed.body.data.ratingTotal, removed.body.data.myRating], [1, 5, null]);
+  });
+
+  test("other colleges can't rate or comment", async () => {
+    const rate = await api.put(`/api/files/${ctx.sharedFile.id}/rating`).set(auth(ctx.studentB)).send({ value: 3 });
+    assert.ok([403, 404].includes(rate.status), `got ${rate.status}`);
+    const comment = await api.post(`/api/files/${ctx.sharedFile.id}/comments`).set(auth(ctx.studentB)).send({ body: "hi" });
+    assert.ok([403, 404].includes(comment.status), `got ${comment.status}`);
+  });
+
+  test("comments, replies and their notifications", async () => {
+    const path = `/api/files/${ctx.sharedFile.id}/comments`;
+    await api.post(path).set(auth(ctx.reader)).send({ body: "   " }).expect(400);
+    await api.post(path).set(auth(ctx.reader)).send({ body: "x".repeat(1001) }).expect(400);
+
+    const comment = await api.post(path).set(auth(ctx.reader)).send({ body: "Very clear, thanks" }).expect(201);
+    ctx.comment = comment.body.data;
+    const reply = await api.post(path).set(auth(ctx.moderatorA)).send({ body: "Glad it helped", parentId: ctx.comment.id }).expect(201);
+    // Replying to a reply joins the same thread.
+    const nested = await api.post(path).set(auth(ctx.reader)).send({ body: "Me too", parentId: reply.body.data.id }).expect(201);
+    assert.equal(nested.body.data.parentId, ctx.comment.id);
+
+    const list = await api.get(path).set(auth(ctx.newcomer)).expect(200);
+    const thread = list.body.data.find((entry) => entry.id === ctx.comment.id);
+    assert.equal(thread.replies.length, 2);
+
+    const owner = await api.get("/api/notifications").set(auth(ctx.moderatorA)).expect(200);
+    assert.ok(owner.body.data.some((entry) => entry.type === "file.comment" && entry.link === `/files/${ctx.sharedFile.id}`));
+    const reader = await api.get("/api/notifications").query({ unread: "true" }).set(auth(ctx.reader)).expect(200);
+    assert.ok(reader.body.data.some((entry) => entry.type === "comment.reply"));
+    assert.ok(reader.body.meta.unreadCount >= 1);
+  });
+
+  test("notifications can be marked read, only by their owner", async () => {
+    const list = await api.get("/api/notifications").set(auth(ctx.reader)).expect(200);
+    const [first] = list.body.data;
+    const stranger = await api.post(`/api/notifications/${first.id}/read`).set(auth(ctx.moderatorA));
+    assert.equal(stranger.status, 404);
+    await api.post(`/api/notifications/${first.id}/read`).set(auth(ctx.reader)).expect(204);
+    await api.post("/api/notifications/read-all").set(auth(ctx.reader)).expect(200);
+    const after = await api.get("/api/notifications").set(auth(ctx.reader)).expect(200);
+    assert.equal(after.body.meta.unreadCount, 0);
+  });
+
+  test("deleting a comment keeps its place but hides the text", async () => {
+    await api.delete(`/api/comments/${ctx.comment.id}`).set(auth(ctx.newcomer)).expect(403);
+    await api.delete(`/api/comments/${ctx.comment.id}`).set(auth(ctx.reader)).expect(204);
+
+    const list = await api.get(`/api/files/${ctx.sharedFile.id}/comments`).set(auth(ctx.reader)).expect(200);
+    const thread = list.body.data.find((entry) => entry.id === ctx.comment.id);
+    assert.equal(thread.body, null);
+    assert.equal(thread.user, null);
+    assert.equal(thread.replies.length, 2);
+    const file = await prisma.file.findUnique({ where: { id: ctx.sharedFile.id } });
+    assert.equal(file.commentsCount, 2);
+  });
+
+  test("approving an upload notifies the uploader", async () => {
+    const pending = await upload(ctx.reader, { title: "Reader upload", subjectId: ctx.A.subject.id, content: `reader ${run}` }).expect(201);
+    assert.equal(pending.body.data.status, "pending");
+    await api.post(`/api/moderation/${pending.body.data.id}/approve`).set(auth(ctx.moderatorA)).expect(200);
+    const list = await api.get("/api/notifications").set(auth(ctx.reader)).expect(200);
+    assert.ok(list.body.data.some((entry) => entry.type === "file.approved"));
+  });
+});
+
+describe("admin insights", () => {
+  test("import preview reports changes without writing anything", async () => {
+    const subjectsBefore = await prisma.subject.count({ where: { course: { collegeId: ctx.A.college.id } } });
+    const res = await api
+      .post("/api/admin/import/preview")
+      .set(auth(ctx.admin))
+      .send({
+        college: { name: ctx.A.college.name, slug: ctx.A.college.slug },
+        courses: [
+          {
+            code: `AC${run}`,
+            name: "Course A",
+            semesters: [
+              {
+                number: 1,
+                subjects: [
+                  { subjectCode: `AS${run}`, subjectName: "Quantum Widgets Renamed" },
+                  { subjectCode: `AX${run}`, subjectName: "Brand new subject" },
+                ],
+              },
+              { number: 2, subjects: [{ subjectCode: `AY${run}`, subjectName: "Later subject" }] },
+            ],
+          },
+        ],
+      });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const { college, courses, totals } = res.body.data;
+    assert.equal(college.status, "existing");
+    assert.equal(courses[0].status, "existing");
+    assert.deepEqual(courses[0].semesters.map((semester) => semester.status), ["existing", "new"]);
+    assert.deepEqual(courses[0].semesters[0].subjects.map((subject) => subject.status), ["renamed", "new"]);
+    assert.deepEqual(totals, { new: 3, existing: 3, renamed: 1 });
+    assert.equal(await prisma.subject.count({ where: { course: { collegeId: ctx.A.college.id } } }), subjectsBefore);
+  });
+
+  test("an invalid preview payload is a 400", async () => {
+    await api.post("/api/admin/import/preview").set(auth(ctx.admin)).send({ courses: [] }).expect(400);
+  });
+
+  test("audit logs filter by action prefix and actor", async () => {
+    const actions = await api.get("/api/admin/audit-logs/actions").set(auth(ctx.admin)).expect(200);
+    assert.ok(actions.body.data.includes("admin.academic.imported"));
+
+    const admin = await api.get("/api/admin/audit-logs").query({ action: "admin.", actorId: ctx.admin.id }).set(auth(ctx.admin)).expect(200);
+    assert.ok(admin.body.data.length > 0);
+    assert.ok(admin.body.data.every((entry) => entry.action.startsWith("admin.") && entry.actor?.id === ctx.admin.id));
+
+    const automation = await api.get("/api/admin/audit-logs").query({ actorId: "automation", limit: 5 }).set(auth(ctx.admin)).expect(200);
+    assert.ok(automation.body.data.every((entry) => entry.actorId === null));
+    assert.ok(automation.body.meta.limit <= 5);
+  });
+
+  test("analytics summarise the last 30 days", async () => {
+    const res = await api.get("/api/admin/analytics").set(auth(ctx.admin)).expect(200);
+    const data = res.body.data;
+    assert.equal(data.uploadsByDay.length, 30);
+    assert.ok(data.uploadsByDay.at(-1).uploads >= 1);
+    assert.ok(data.users.total >= 1 && data.users.activeLast7Days >= 1);
+    assert.ok(data.community.ratings >= 1 && data.community.comments >= 1);
+    assert.ok(Array.isArray(data.topFiles) && Array.isArray(data.topSubjects));
+  });
+
+  test("insights are admin-only", async () => {
+    await api.get("/api/admin/analytics").set(auth(ctx.moderatorA)).expect(403);
+    await api.get("/api/admin/audit-logs").set(auth(ctx.reader)).expect(403);
   });
 });
 

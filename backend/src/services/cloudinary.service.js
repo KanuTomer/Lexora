@@ -1,11 +1,17 @@
+const crypto = require("crypto");
+const { formats } = require("../utils/fileFormats");
 const cloudinary = require("../config/cloudinary");
 
-function uploadBuffer(buffer, folder) {
+// Images and PDFs go up as "image" (Cloudinary can render PDF pages); Office and ZIP
+// files go up as "raw" with the extension in the public id, so downloads keep it.
+function uploadBuffer(buffer, folder, { format } = {}) {
+  const isRaw = format && formats[format]?.storage === "raw";
   return new Promise((resolve, reject) => {
     cloudinary.uploader.upload_stream(
       {
         folder,
-        resource_type: "auto",
+        resource_type: isRaw ? "raw" : "auto",
+        ...(isRaw ? { public_id: `${crypto.randomBytes(10).toString("hex")}.${format}` } : {}),
         type: "upload", // 🔥 ensures public delivery
         access_mode: "public", // 🔥 makes it accessible
       },
@@ -34,7 +40,8 @@ async function destroyAsset(publicId) {
         resource_type: resourceType,
       });
 
-      if (result?.result === "ok" || result?.result === "not found") {
+      // "not found" for one resource type says nothing about the others; keep looking.
+      if (result?.result === "ok") {
         return result;
       }
     } catch (error) {

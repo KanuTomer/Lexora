@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./layouts/AppLayout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AccountPages.jsx";
+import AdminAudit from "./pages/admin/AdminAudit.jsx";
 import AdminColleges from "./pages/admin/AdminColleges.jsx";
 import AdminCourses from "./pages/admin/AdminCourses.jsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
@@ -28,6 +30,9 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route
         path="/signup/details"
         element={
@@ -51,6 +56,7 @@ export default function App() {
         <Route path="courses" element={<AdminCourses />} />
         <Route path="semesters" element={<AdminSemesters />} />
         <Route path="subjects" element={<AdminSubjects />} />
+        <Route path="audit" element={<AdminAudit />} />
       </Route>
       <Route element={<AppLayout />}>
         <Route

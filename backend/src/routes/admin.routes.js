@@ -5,6 +5,10 @@ const { requireAuth, requireRole } = require("../middleware/authMiddleware");
 router.use(requireAuth, requireRole("admin"));
 
 router.post("/import", adminController.importAcademicData);
+router.post("/import/preview", adminController.previewImport);
+router.get("/audit-logs", adminController.listAuditLogs);
+router.get("/audit-logs/actions", adminController.listAuditActions);
+router.get("/analytics", adminController.getAnalytics);
 
 router.get("/users", adminController.listUsers);
 router.post("/users", adminController.createUser);

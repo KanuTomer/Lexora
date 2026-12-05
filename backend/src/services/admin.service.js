@@ -694,4 +694,5 @@ module.exports = {
   updateSubject,
   updateUser,
   updateUserRoleWithActor,
+  validateImportPayload,
 };

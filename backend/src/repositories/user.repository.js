@@ -18,6 +18,8 @@ const publicSelect = {
 const privateSelect = {
   ...publicSelect,
   email: true,
+  emailVerifiedAt: true,
+  lastActiveAt: true,
   deletedAt: true,
 };
 

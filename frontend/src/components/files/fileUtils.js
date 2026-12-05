@@ -42,3 +42,19 @@ export function getPreviewKind(fileUrl) {
   }
   return /\.(png|jpe?g|webp|gif)$/i.test(fileUrl) ? "image" : "pdf";
 }
+
+// The stored format ("pdf", "docx", ...), falling back to the URL for older rows.
+export function getFileFormat(file) {
+  if (file?.format) return file.format;
+  const match = file?.fileUrl?.match(/\.([a-z0-9]+)(?:\?|$)/i);
+  return match ? match[1].toLowerCase().replace("jpeg", "jpg") : null;
+}
+
+export function formatRating(file) {
+  return file?.ratingCount ? (file.ratingTotal / file.ratingCount).toFixed(1) : null;
+}
+
+export const uploadAccept =
+  ".pdf,.png,.jpg,.jpeg,.docx,.pptx,.zip,application/pdf,image/png,image/jpeg," +
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document," +
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip";

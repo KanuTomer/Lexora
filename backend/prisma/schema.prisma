@@ -25,42 +25,53 @@ enum FileStatus {
   rejected
 }
 
+enum TokenType {
+  email_verification
+  password_reset
+}
+
 model User {
-  id        String     @id @default(cuid())
-  username  String     @unique
-  name      String?
-  email     String     @unique
-  password  String
-  role      Role       @default(user)
+  id              String          @id @default(cuid())
+  username        String          @unique
+  name            String?
+  email           String          @unique
+  password        String
+  role            Role            @default(user)
   uploadPrivilege UploadPrivilege @default(restricted)
-  avatarUrl String?
-  avatarPublicId String?
-  collegeId String?
-  programId String?
-  college   College?   @relation(fields: [collegeId], references: [id])
-  program   Program?   @relation(fields: [programId], references: [id])
-  files     File[]
-  bookmarks Bookmark[]
-  reports   Report[]
-  auditLogs AuditLog[] @relation("AuditActor")
-  deletedAt DateTime?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  avatarUrl       String?
+  avatarPublicId  String?
+  collegeId       String?
+  programId       String?
+  college         College?        @relation(fields: [collegeId], references: [id])
+  program         Program?        @relation(fields: [programId], references: [id])
+  files           File[]
+  bookmarks       Bookmark[]
+  reports         Report[]
+  auditLogs       AuditLog[]      @relation("AuditActor")
+  tokens          UserToken[]
+  ratings         Rating[]
+  comments        Comment[]
+  notifications   Notification[]
+  emailVerifiedAt DateTime?
+  lastActiveAt    DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   @@index([deletedAt])
   @@map("users")
 }
 
 model College {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  slug      String   @unique
-  programs  Program[]
-  users     User[]
-  courses   Course[]
+  id              String           @id @default(cuid())
+  name            String           @unique
+  slug            String           @unique
+  programs        Program[]
+  users           User[]
+  courses         Course[]
   subjectCatalogs SubjectCatalog[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@map("colleges")
 }
@@ -82,16 +93,16 @@ model Program {
 }
 
 model Course {
-  id         String     @id @default(cuid())
-  name       String
-  code       String
-  collegeId  String
-  college    College    @relation(fields: [collegeId], references: [id], onDelete: Cascade)
-  programs   Program[]
-  semesters  Semester[]
-  subjects   Subject[]
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  id        String     @id @default(cuid())
+  name      String
+  code      String
+  collegeId String
+  college   College    @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  programs  Program[]
+  semesters Semester[]
+  subjects  Subject[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 
   @@unique([collegeId, code])
   @@map("courses")
@@ -111,18 +122,18 @@ model Semester {
 }
 
 model Subject {
-  id          String   @id @default(cuid())
-  subjectCode String
-  subjectName String
-  courseId    String
-  semesterId  String
+  id               String          @id @default(cuid())
+  subjectCode      String
+  subjectName      String
+  courseId         String
+  semesterId       String
   subjectCatalogId String?
-  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  semester    Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
-  catalog     SubjectCatalog? @relation(fields: [subjectCatalogId], references: [id], onDelete: SetNull)
-  files       File[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  course           Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  semester         Semester        @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+  catalog          SubjectCatalog? @relation(fields: [subjectCatalogId], references: [id], onDelete: SetNull)
+  files            File[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@unique([courseId, semesterId, subjectCode])
   @@index([subjectCode])
@@ -131,15 +142,15 @@ model Subject {
 }
 
 model SubjectCatalog {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   collegeId     String
   subjectCode   String
   canonicalName String?
-  college       College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  college       College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
   subjects      Subject[]
   files         File[]
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@unique([collegeId, subjectCode])
   @@index([subjectCode])
@@ -147,32 +158,40 @@ model SubjectCatalog {
 }
 
 model File {
-  id           String     @id @default(cuid())
-  title        String
-  fileUrl      String
-  publicId     String?
-  contentHash  String?
-  assetId      String?
-  fileType     String
-  size         Int
-  subjectId    String
+  id               String          @id @default(cuid())
+  title            String
+  fileUrl          String
+  publicId         String?
+  contentHash      String?
+  assetId          String?
+  fileType         String
+  // Lower-case extension of the stored file ("pdf", "png", "docx", ...).
+  format           String?
+  size             Int
+  subjectId        String
   subjectCatalogId String?
-  uploadedById String
-  status       FileStatus @default(pending)
-  isStale      Boolean    @default(false)
-  rejectionReason String?
-  moderatedAt DateTime?
-  moderatorId  String?
-  asset        FileAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
-  subjectCatalog SubjectCatalog? @relation(fields: [subjectCatalogId], references: [id], onDelete: SetNull)
-  subject      Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  uploadedBy   User       @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
-  bookmarks    Bookmark[]
-  reports      Report[]
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  downloads    Int        @default(0)
-  reportsCount Int        @default(0)
+  uploadedById     String
+  status           FileStatus      @default(pending)
+  isStale          Boolean         @default(false)
+  rejectionReason  String?
+  moderatedAt      DateTime?
+  moderatorId      String?
+  asset            FileAsset?      @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  subjectCatalog   SubjectCatalog? @relation(fields: [subjectCatalogId], references: [id], onDelete: SetNull)
+  subject          Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  uploadedBy       User            @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  bookmarks        Bookmark[]
+  reports          Report[]
+  ratings          Rating[]
+  comments         Comment[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  downloads        Int             @default(0)
+  reportsCount     Int             @default(0)
+  // Running totals so lists can show the average without aggregating per row.
+  ratingCount      Int             @default(0)
+  ratingTotal      Int             @default(0)
+  commentsCount    Int             @default(0)
 
   @@index([subjectId, fileType])
   @@index([subjectCatalogId, fileType])
@@ -227,8 +246,72 @@ model AuditLog {
   targetId  String?
   metadata  Json?
   createdAt DateTime @default(now())
-  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actor     User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+// One-time tokens for email verification and password reset. Only a SHA-256 hash of
+// the token is stored; the raw token travels in the emailed link.
+model UserToken {
+  id        String    @id @default(cuid())
+  userId    String
+  type      TokenType
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("user_tokens")
+}
+
+model Rating {
+  id        String   @id @default(cuid())
+  fileId    String
+  userId    String
+  value     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  file      File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, userId])
+  @@map("ratings")
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  fileId    String
+  userId    String
+  parentId  String?
+  body      String
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  file      File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+
+  @@index([fileId, createdAt])
+  @@index([parentId])
+  @@map("comments")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
 }

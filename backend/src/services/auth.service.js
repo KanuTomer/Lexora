@@ -5,6 +5,7 @@ const { jwtSecret } = require("../config/env");
 const { uploadBuffer } = require("./cloudinary.service");
 const { validateUsername } = require("../utils/username");
 const { createHttpError } = require("../utils/http");
+const { sendVerificationEmail } = require("./account.service");
 
 function debugLog(...args) {
   if (process.env.NODE_ENV !== "production") {
@@ -25,6 +26,7 @@ function sanitizeUser(user) {
     role: user.role,
     uploadPrivilege: user.uploadPrivilege,
     avatarUrl: user.avatarUrl,
+    emailVerifiedAt: user.emailVerifiedAt ?? null,
   };
 }
 
@@ -108,7 +110,7 @@ async function signup(payload = {}, file = null) {
   try {
     user = await prisma.user.create({
       data: { username, email, password: hashedPassword, avatarUrl, avatarPublicId },
-      select: { id: true, username: true, name: true, email: true, role: true, uploadPrivilege: true, avatarUrl: true, createdAt: true },
+      select: { id: true, username: true, name: true, email: true, role: true, uploadPrivilege: true, avatarUrl: true, emailVerifiedAt: true, createdAt: true },
     });
   } catch (error) {
     if (error.code === "P2002") {
@@ -117,6 +119,11 @@ async function signup(payload = {}, file = null) {
     throw error;
   }
   debugLog("[signup] prisma.user.create succeeded", { userId: user.id });
+
+  // A failed email must not fail the signup; the user can ask for another link.
+  await sendVerificationEmail(user).catch((error) => {
+    console.error("[signup] verification email failed", error.message);
+  });
 
   return {
     token: signToken(user),
@@ -140,7 +147,7 @@ async function login(payload = {}) {
   }
 
   const user = await prisma.user.findUnique({ where: { username } });
-  if (!user || !user.password) {
+  if (!user || !user.password || user.deletedAt) {
     throw createHttpError("Invalid credentials", 401);
   }
 

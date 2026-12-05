@@ -1,3 +1,5 @@
+const { isEmailEnabled } = require("../services/email.service");
+const { setSessionCookie } = require("../utils/session");
 const userService = require("../services/user.service");
 
 async function listUsers(req, res) {
@@ -12,7 +14,12 @@ async function getUser(req, res) {
 
 async function getMe(req, res) {
   const user = await userService.getCurrentUser(req.user.id);
-  res.json({ data: user });
+  // Sessions from before 0.5.0 kept the token in localStorage and send it as a Bearer
+  // header; hand them the cookie so the frontend can drop the stored token.
+  if (req.authSource === "header" && req.get("X-Session-Upgrade") === "1") {
+    setSessionCookie(res, req.get("Authorization").slice(7));
+  }
+  res.json({ data: { ...user, emailVerificationRequired: isEmailEnabled() } });
 }
 
 async function updateMe(req, res) {

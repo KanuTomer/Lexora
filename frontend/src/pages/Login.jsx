@@ -67,7 +67,17 @@ export default function Login() {
             onChange={(event) => setUsername(event.target.value.toLowerCase())}
           />
         </Field>
-        <Field label="Password" htmlFor="password">
+        <Field
+          label={
+            <span className="flex items-center justify-between">
+              Password
+              <Link className="text-xs font-medium text-brand-700 hover:underline" to="/forgot-password">
+                Forgot password?
+              </Link>
+            </span>
+          }
+          htmlFor="password"
+        >
           <input
             id="password"
             className={inputClass}

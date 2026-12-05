@@ -1,10 +1,13 @@
+import { useMutation } from "@tanstack/react-query";
 import { Building2, BookOpen, GraduationCap, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "../../components/ui/Button.jsx";
 import { Alert, Field } from "../../components/ui/Field.jsx";
 import { PageHeader, Skeleton } from "../../components/ui/States.jsx";
-import { importAdminAcademicData } from "../../services/api.js";
+import { importAdminAcademicData, previewAcademicImport } from "../../services/api.js";
+import AdminAnalytics from "./AdminAnalytics.jsx";
+import Badge from "../../components/ui/Badge.jsx";
 import { Panel, errorMessage, useAdminAction, useColleges } from "./adminShared.jsx";
 
 const sampleImport = `{
@@ -41,6 +44,61 @@ function StatCard({ icon: Icon, label, value, to, isLoading }) {
   );
 }
 
+const statusTone = { new: "green", existing: "neutral", renamed: "amber" };
+
+function StatusBadge({ status }) {
+  return <Badge tone={statusTone[status]}>{status}</Badge>;
+}
+
+function Renamed({ item, name }) {
+  return item.status === "renamed" ? <span className="text-xs text-muted"> (now “{item.currentName}”, becomes “{name}”)</span> : null;
+}
+
+// What an import would change, before anything is written.
+function ImportPreview({ preview }) {
+  const { college, courses, totals } = preview;
+  return (
+    <div className="space-y-3 rounded-lg border border-line bg-surface p-3 text-sm">
+      <p className="text-muted">
+        {totals.new} new · {totals.renamed} renamed · {totals.existing} unchanged
+      </p>
+      <div>
+        <StatusBadge status={college.status} /> <span className="font-medium text-ink">{college.name}</span>
+        <Renamed item={college} name={college.name} />
+      </div>
+      <ul className="space-y-3 pl-4">
+        {courses.map((course) => (
+          <li key={course.code}>
+            <StatusBadge status={course.status} />{" "}
+            <span className="font-medium text-ink">
+              {course.code} · {course.name}
+            </span>
+            <Renamed item={course} name={course.name} />
+            <ul className="mt-1.5 space-y-1.5 pl-4">
+              {course.semesters.map((semester) => (
+                <li key={semester.number}>
+                  <StatusBadge status={semester.status} /> <span className="text-ink">Semester {semester.number}</span>
+                  <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 pl-4">
+                    {semester.subjects.map((subject) => (
+                      <li key={subject.subjectCode}>
+                        <StatusBadge status={subject.status} />{" "}
+                        <span className="text-muted">
+                          {subject.subjectCode} {subject.subjectName}
+                        </span>
+                        <Renamed item={subject} name={subject.subjectName} />
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const collegesQuery = useColleges();
   const colleges = collegesQuery.data;
@@ -48,24 +106,42 @@ export default function AdminDashboard() {
   const [jsonText, setJsonText] = useState(sampleImport);
   const [parseError, setParseError] = useState("");
   const importData = useAdminAction(importAdminAcademicData, { success: "Import finished.", failure: "Import failed." });
+  const preview = useMutation({ mutationFn: previewAcademicImport });
   const summary = importData.data?.summary;
 
-  function handleImport(event) {
-    event.preventDefault();
+  function parsePayload() {
     setParseError("");
-    let payload;
     try {
-      payload = JSON.parse(jsonText);
+      return JSON.parse(jsonText);
     } catch (error) {
       setParseError(`That isn't valid JSON: ${error.message}`);
-      return;
+      return null;
     }
-    importData.mutate(payload);
+  }
+
+  function handleTextChange(event) {
+    setJsonText(event.target.value);
+    // A preview only describes the text it was made from.
+    preview.reset();
+    importData.reset();
+  }
+
+  function handlePreview(event) {
+    event.preventDefault();
+    const payload = parsePayload();
+    if (payload) preview.mutate(payload);
+  }
+
+  function handleImport() {
+    const payload = parsePayload();
+    if (payload) importData.mutate(payload, { onSuccess: () => preview.reset() });
   }
 
   return (
     <div className="space-y-6">
       <PageHeader title="Overview" description="Academic setup and accounts across every college." />
+
+      <AdminAnalytics />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={Building2} label="Colleges" value={colleges.length} to="/admin/colleges" isLoading={collegesQuery.isPending} />
@@ -74,9 +150,10 @@ export default function AdminDashboard() {
         <StatCard icon={BookOpen} label="Subjects" value="Manage" to="/admin/subjects" />
       </div>
 
-      <Panel title="Bulk import" description="Paste JSON to add or update one college with its courses, semesters and subjects. Entries that already exist are updated, not duplicated.">
-        <form className="space-y-3" onSubmit={handleImport}>
+      <Panel title="Bulk import" description="Paste JSON for one college with its courses, semesters and subjects, preview the changes, then import. Entries that already exist are updated, not duplicated.">
+        <form className="space-y-3" onSubmit={handlePreview}>
           {parseError ? <Alert>{parseError}</Alert> : null}
+          {preview.isError ? <Alert>{errorMessage(preview.error, "Preview failed.")}</Alert> : null}
           {importData.isError ? <Alert>{errorMessage(importData.error, "Import failed.")}</Alert> : null}
           {summary ? (
             <Alert tone="success">
@@ -89,12 +166,20 @@ export default function AdminDashboard() {
               className="h-72 w-full rounded-lg border border-line bg-canvas p-3 font-mono text-xs text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               spellCheck="false"
               value={jsonText}
-              onChange={(event) => setJsonText(event.target.value)}
+              onChange={handleTextChange}
             />
           </Field>
-          <Button type="submit" disabled={importData.isPending}>
-            {importData.isPending ? "Importing…" : "Import"}
-          </Button>
+          {preview.data ? <ImportPreview preview={preview.data} /> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant={preview.data ? "secondary" : "primary"} disabled={preview.isPending || importData.isPending}>
+              {preview.isPending ? "Checking…" : "Preview changes"}
+            </Button>
+            {preview.data ? (
+              <Button onClick={handleImport} disabled={importData.isPending}>
+                {importData.isPending ? "Importing…" : "Import"}
+              </Button>
+            ) : null}
+          </div>
         </form>
       </Panel>
     </div>

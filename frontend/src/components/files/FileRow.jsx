@@ -1,7 +1,7 @@
-import { Download, ExternalLink, Flag, Pencil, Star, Trash2 } from "lucide-react";
+import { Download, ExternalLink, Flag, MessageSquare, Pencil, Star, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import FileThumbnail from "./FileThumbnail.jsx";
-import { formatBytes, formatDate } from "./fileUtils.js";
+import { formatBytes, formatDate, formatRating } from "./fileUtils.js";
 import Badge, { FileTypeBadge } from "../ui/Badge.jsx";
 import { IconButton } from "../ui/Button.jsx";
 
@@ -99,6 +99,22 @@ export default function FileRow({
             <Download className="h-3 w-3" aria-hidden="true" />
             {file.downloads ?? 0}
           </span>
+          {file.ratingCount ? (
+            <span className="inline-flex items-center gap-1 before:mr-1 before:content-['·']" title={`Rated ${formatRating(file)} by ${file.ratingCount}`}>
+              <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
+              {formatRating(file)}
+            </span>
+          ) : null}
+          {file.commentsCount ? (
+            <Link
+              className="inline-flex items-center gap-1 before:mr-1 before:content-['·'] hover:text-brand-700"
+              to={`/files/${file.id}`}
+              title={`${file.commentsCount} comments`}
+            >
+              <MessageSquare className="h-3 w-3" aria-hidden="true" />
+              {file.commentsCount}
+            </Link>
+          ) : null}
         </p>
         {file.status === "rejected" && isOwner ? (
           <p className="mt-1.5 text-xs text-rose-700">

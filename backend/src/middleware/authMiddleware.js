@@ -1,10 +1,24 @@
 const jwt = require("jsonwebtoken");
 const userRepository = require("../repositories/user.repository");
+const prisma = require("../prismaClient");
 const { jwtSecret } = require("../config/env");
+const { readSessionToken } = require("../utils/session");
 
+const ACTIVITY_INTERVAL_MS = 60 * 60 * 1000;
+
+// Records activity at most once an hour per user, for the admin analytics.
+function touchLastActive(user) {
+  if (user.lastActiveAt && Date.now() - user.lastActiveAt.getTime() < ACTIVITY_INTERVAL_MS) {
+    return;
+  }
+  prisma.user.update({ where: { id: user.id }, data: { lastActiveAt: new Date() } }).catch((error) => {
+    console.error("Could not record user activity", error.message);
+  });
+}
+
+// Accepts the session cookie (browsers) or a Bearer token (API clients, smoke tests).
 async function requireAuth(req, res, next) {
-  const authHeader = req.header("Authorization");
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  const { token, source } = readSessionToken(req);
 
   if (!token) {
     return res.status(401).json({ message: "Authentication required" });
@@ -18,6 +32,8 @@ async function requireAuth(req, res, next) {
     }
 
     req.user = user;
+    req.authSource = source;
+    touchLastActive(user);
     return next();
   } catch (error) {
     return res.status(401).json({ message: "Invalid or expired token" });

@@ -9,9 +9,10 @@ const { notFoundHandler } = require("./middleware/notFoundHandler");
 
 const app = express();
 
-// Render sits one proxy hop in front of the app; trust it so req.ip (and therefore
-// rate limiting) uses the real client address instead of the proxy address.
-app.set("trust proxy", 1);
+// Browsers reach the API through Vercel's /api rewrite and then Render's proxy: two hops.
+// Trusting both makes req.ip (and so rate limiting) the client, not Vercel. Override
+// with TRUST_PROXY_HOPS if the hosting changes.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 2));
 
 app.use(helmet());
 app.use(cors({

@@ -22,7 +22,11 @@ const configuredClientOrigins = process.env.CLIENT_ORIGIN
 const defaultDevOrigins = ["http://localhost:5173", "http://127.0.0.1:5173"];
 const clientOrigins = Array.from(new Set([...configuredClientOrigins, ...defaultDevOrigins]));
 
+// Base URL of the frontend, used for links in emails.
+const appUrl = (process.env.APP_URL || configuredClientOrigins[0] || "http://localhost:5173").replace(/\/$/, "");
+
 module.exports = {
+  appUrl,
   port: process.env.PORT || 4000,
   baseUrl: process.env.BASE_URL,
   clientOrigin: process.env.CLIENT_ORIGIN,

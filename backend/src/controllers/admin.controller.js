@@ -1,3 +1,4 @@
+const adminInsightsService = require("../services/adminInsights.service");
 const adminService = require("../services/admin.service");
 
 function sendList(res, result) {
@@ -98,12 +99,32 @@ async function deleteSubject(req, res) {
   res.json({ data: subject });
 }
 
+async function previewImport(req, res) {
+  res.json({ data: await adminInsightsService.previewImport(req.body) });
+}
+
+async function listAuditLogs(req, res) {
+  res.json(await adminInsightsService.listAuditLogs(req.query));
+}
+
+async function listAuditActions(req, res) {
+  res.json({ data: await adminInsightsService.listAuditActions() });
+}
+
+async function getAnalytics(req, res) {
+  res.json({ data: await adminInsightsService.getAnalytics() });
+}
+
 async function importAcademicData(req, res) {
   const result = await adminService.importAcademicData(req.user.id, req.body);
   res.status(201).json({ data: result });
 }
 
 module.exports = {
+  getAnalytics,
+  listAuditActions,
+  listAuditLogs,
+  previewImport,
   createCollege,
   createCourse,
   createSemester,

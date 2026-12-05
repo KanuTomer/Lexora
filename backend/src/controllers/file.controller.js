@@ -1,3 +1,4 @@
+const communityService = require("../services/community.service");
 const fileService = require("../services/file.service");
 
 async function uploadFile(req, res) {
@@ -18,7 +19,7 @@ async function listFiles(req, res) {
 
 async function getFile(req, res) {
   const file = await fileService.getPublicFile(req.params.id, req.user);
-  res.json({ data: file });
+  res.json({ data: { ...file, myRating: await communityService.getMyRating(file.id, req.user.id) } });
 }
 
 async function downloadFile(req, res) {

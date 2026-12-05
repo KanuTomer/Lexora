@@ -3,12 +3,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 export default function ProtectedRoute({ children, role, disallowRole }) {
   const location = useLocation();
-  const token = localStorage.getItem("token");
   const { currentUser, isLoadingUser } = useAuth();
-
-  if (!token) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
-  }
 
   if (isLoadingUser) {
     return (
@@ -16,6 +11,10 @@ export default function ProtectedRoute({ children, role, disallowRole }) {
         <span className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-brand-600" />
       </div>
     );
+  }
+
+  if (!currentUser) {
+    return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
   const allowedRoles = Array.isArray(role) ? role : role ? [role] : [];

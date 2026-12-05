@@ -1,30 +1,27 @@
 import axios from "axios";
 
-export const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:4000/api" : "/api");
-
+// The API is always same-origin: Vercel rewrites /api/* to Render in production and
+// Vite proxies it to the local backend in development. That keeps the httpOnly session
+// cookie first-party.
 const api = axios.create({
-  baseURL: API_URL,
+  baseURL: "/api",
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+// Set by AuthContext while someone is signed in, so a 401 can be told apart from an
+// anonymous visitor's first /users/me check.
+let hasSession = false;
+export function setHasSession(value) {
+  hasSession = value;
+}
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
-  return config;
-});
-
-// An expired or revoked token makes every call fail with 401. Clear the session and
-// send the user to login once, keeping where they were so they can come back.
+// An expired or revoked session makes every call fail with 401. Send the user to login
+// once, keeping where they were so they can come back.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const sentToken = Boolean(error.config?.headers?.Authorization);
     const isAuthRequest = error.config?.url?.startsWith("/auth/");
-    if (error.response?.status === 401 && sentToken && !isAuthRequest) {
-      localStorage.removeItem("token");
+    if (error.response?.status === 401 && hasSession && !isAuthRequest) {
+      hasSession = false;
       if (window.location.pathname !== "/login") {
         const from = `${window.location.pathname}${window.location.search}`;
         window.location.assign(`/login?expired=1&from=${encodeURIComponent(from)}`);
@@ -45,8 +42,35 @@ export async function login(payload) {
   return response.data.data;
 }
 
-export async function getMe() {
-  const response = await api.get("/users/me");
+export async function logout() {
+  await api.post("/auth/logout");
+}
+
+// legacyToken: a token stored by a build before 0.5.0. The server answers with the
+// session cookie, after which the stored token can be deleted.
+export async function getMe({ legacyToken } = {}) {
+  const headers = legacyToken ? { Authorization: `Bearer ${legacyToken}`, "X-Session-Upgrade": "1" } : undefined;
+  const response = await api.get("/users/me", { headers });
+  return response.data.data;
+}
+
+export async function verifyEmail(token) {
+  const response = await api.post("/auth/verify-email", { token });
+  return response.data.data;
+}
+
+export async function resendVerificationEmail() {
+  const response = await api.post("/auth/verify-email/resend");
+  return response.data.data;
+}
+
+export async function requestPasswordReset(email) {
+  const response = await api.post("/auth/forgot-password", { email });
+  return response.data.data;
+}
+
+export async function resetPassword(token, password) {
+  const response = await api.post("/auth/reset-password", { token, password });
   return response.data.data;
 }
 
@@ -284,5 +308,63 @@ export async function deleteAdminSubject(id) {
 
 export async function importAdminAcademicData(payload) {
   const response = await api.post("/admin/import", payload);
+  return response.data.data;
+}
+
+export async function rateFile(fileId, value) {
+  const response = await api.put(`/files/${fileId}/rating`, { value });
+  return response.data.data;
+}
+
+export async function removeFileRating(fileId) {
+  const response = await api.delete(`/files/${fileId}/rating`);
+  return response.data.data;
+}
+
+export async function getFileComments(fileId, params = {}) {
+  const response = await api.get(`/files/${fileId}/comments`, { params });
+  return response.data;
+}
+
+export async function addFileComment(fileId, payload) {
+  const response = await api.post(`/files/${fileId}/comments`, payload);
+  return response.data.data;
+}
+
+export async function deleteComment(commentId) {
+  await api.delete(`/comments/${commentId}`);
+}
+
+export async function getNotifications(params = {}, { signal } = {}) {
+  const response = await api.get("/notifications", { params, signal });
+  return response.data;
+}
+
+export async function markNotificationRead(id) {
+  await api.post(`/notifications/${id}/read`);
+}
+
+export async function markAllNotificationsRead() {
+  const response = await api.post("/notifications/read-all");
+  return response.data.data;
+}
+
+export async function previewAcademicImport(payload) {
+  const response = await api.post("/admin/import/preview", payload);
+  return response.data.data;
+}
+
+export async function getAuditLogs(params = {}) {
+  const response = await api.get("/admin/audit-logs", { params });
+  return response.data;
+}
+
+export async function getAuditActions() {
+  const response = await api.get("/admin/audit-logs/actions");
+  return response.data.data;
+}
+
+export async function getAdminAnalytics() {
+  const response = await api.get("/admin/analytics");
   return response.data.data;
 }

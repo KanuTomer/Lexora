@@ -1,45 +1,51 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { queryClient } from "../lib/queryClient.js";
-import { getMe } from "../services/api.js";
+import { getMe, logout, setHasSession } from "../services/api.js";
 
 const AuthContext = createContext(null);
 
-// Only the token is persisted; the user comes from /users/me. Older builds also stored
-// these keys, so clear them when they are found.
+// The session lives in an httpOnly cookie, so the user comes from /users/me. Builds
+// before 0.5.0 kept a token (and earlier ones more keys) in localStorage; a stored
+// token is exchanged for the cookie once and then deleted.
 const legacySessionKeys = ["userId", "role", "user"];
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
-  const [isLoadingUser, setIsLoadingUser] = useState(Boolean(localStorage.getItem("token")));
+  const [isLoadingUser, setIsLoadingUser] = useState(true);
 
   // Cached data belongs to whoever was signed in, so drop it when the session changes.
   function setSession(session) {
     queryClient.clear();
-    localStorage.setItem("token", session.token);
+    setHasSession(true);
     setCurrentUser(session.user);
   }
 
   function clearSession() {
+    logout().catch((error) => console.error("Failed to end the session", error));
     queryClient.clear();
-    localStorage.removeItem("token");
+    setHasSession(false);
     setCurrentUser(null);
   }
 
   useEffect(() => {
     legacySessionKeys.forEach((key) => localStorage.removeItem(key));
-    if (!localStorage.getItem("token")) {
-      return;
-    }
+    const legacyToken = localStorage.getItem("token") ?? undefined;
 
-    // isLoadingUser starts true when a token exists, so this only settles the state.
-    getMe()
-      .then((user) => setCurrentUser(user))
+    getMe({ legacyToken })
+      .then((user) => {
+        setHasSession(true);
+        setCurrentUser(user);
+      })
       .catch((error) => {
-        console.error("Failed to load current user", error);
-        localStorage.removeItem("token");
+        if (error.response?.status !== 401) {
+          console.error("Failed to load current user", error);
+        }
         setCurrentUser(null);
       })
-      .finally(() => setIsLoadingUser(false));
+      .finally(() => {
+        localStorage.removeItem("token");
+        setIsLoadingUser(false);
+      });
   }, []);
 
   const value = useMemo(

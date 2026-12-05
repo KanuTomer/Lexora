@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { LogOut, Menu, Search, Upload, UserRound } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Avatar from "./Avatar.jsx";
+import NotificationsMenu from "./NotificationsMenu.jsx";
 import ThemeSwitcher from "./ThemeSwitcher.jsx";
 import Button, { IconButton } from "./ui/Button.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -105,6 +106,7 @@ export default function Topbar({ onMenuClick }) {
             <Upload className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Upload</span>
           </Button>
+          <NotificationsMenu />
           <div ref={menuRef} className="relative">
             <button
               className="inline-flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-line transition hover:ring-brand-300"

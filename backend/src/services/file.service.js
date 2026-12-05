@@ -1,4 +1,3 @@
-const path = require("path");
 const crypto = require("crypto");
 const auditService = require("./audit.service");
 const { destroyAsset, uploadBuffer } = require("./cloudinary.service");
@@ -7,15 +6,16 @@ const reportRepository = require("../repositories/report.repository");
 const subjectRepository = require("../repositories/subject.repository");
 const userRepository = require("../repositories/user.repository");
 const { assertSubjectInScope, getSubjectScope } = require("./tenantScope");
+const { ALLOWED_FORMATS_LABEL, formatFromFilename, isAcceptedUpload, matchesSignature } = require("../utils/fileFormats");
 const { createHttpError } = require("../utils/http");
+const { isEmailEnabled } = require("./email.service");
+const { notify } = require("./notification.service");
 const { buildPaginationMeta, parsePagination } = require("../utils/pagination");
 
 const allowedFileTypes = new Set(["notes", "assignment", "test-paper", "syllabus"]);
 const allowedSorts = new Set(["recent", "downloads"]);
 const allowedSearchSorts = new Set(["relevance", "recent", "downloads"]);
 const allowedStatuses = new Set(["pending", "approved", "rejected"]);
-const allowedUploadMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
-const allowedUploadExtensions = new Set([".pdf", ".png", ".jpg", ".jpeg"]);
 
 async function validateSubject(subjectId, user) {
   const subject = await subjectRepository.findById(subjectId, { where: getSubjectScope(user) });
@@ -55,9 +55,14 @@ async function validateUploader(uploadedById) {
     throw createHttpError("Authentication required", 401);
   }
 
-  const user = await userRepository.findById(uploadedById);
+  const user = await userRepository.findById(uploadedById, { includeEmail: true });
   if (!user) {
     throw createHttpError("Uploader user not found", 404);
+  }
+
+  // Only enforced when email can actually be sent, otherwise nobody could verify.
+  if (isEmailEnabled() && !user.emailVerifiedAt) {
+    throw createHttpError("Verify your email address before uploading", 403);
   }
 
   return user;
@@ -67,7 +72,7 @@ function hashBuffer(buffer) {
   return crypto.createHash("sha256").update(buffer).digest("hex");
 }
 
-async function resolveStoredAsset(file) {
+async function resolveStoredAsset(file, format) {
   const contentHash = hashBuffer(file.buffer);
   const existingAsset = await fileRepository.findAssetByHash(contentHash);
   if (existingAsset) {
@@ -82,7 +87,7 @@ async function resolveStoredAsset(file) {
 
   let uploadResult;
   try {
-    uploadResult = await uploadBuffer(file.buffer, "lexora/files");
+    uploadResult = await uploadBuffer(file.buffer, "lexora/files", { format });
     if (process.env.NODE_ENV !== "production") {
       console.log("Cloudinary file upload succeeded", {
         originalName: file.originalname,
@@ -140,9 +145,9 @@ async function uploadFile({ body, file, user, req }) {
     throw createHttpError("File is required", 400);
   }
 
-  const extension = path.extname(file.originalname || "").toLowerCase();
-  if (!allowedUploadMimeTypes.has(file.mimetype) || !allowedUploadExtensions.has(extension)) {
-    throw createHttpError("Invalid file type. Only PDF, PNG, JPG, and JPEG files are allowed.", 400);
+  const format = formatFromFilename(file.originalname);
+  if (!format || !isAcceptedUpload(file.originalname, file.mimetype) || !matchesSignature(format, file.buffer)) {
+    throw createHttpError(`Invalid file type. Upload a ${ALLOWED_FORMATS_LABEL} file.`, 400);
   }
 
   const { title, subjectId, fileType } = body;
@@ -159,7 +164,7 @@ async function uploadFile({ body, file, user, req }) {
 
   const uploader = await validateUploader(user?.id);
   const subject = await validateSubject(subjectId, uploader);
-  const storedAsset = await resolveStoredAsset(file);
+  const storedAsset = await resolveStoredAsset(file, format);
 
   return fileRepository.create({
     title,
@@ -168,6 +173,7 @@ async function uploadFile({ body, file, user, req }) {
     contentHash: storedAsset.contentHash,
     assetId: storedAsset.assetId,
     fileType,
+    format,
     size: file.size,
     status: uploader.uploadPrivilege === "trusted" ? "approved" : "pending",
     subjectId,
@@ -400,6 +406,14 @@ async function approveFileAsModerator(id, actor) {
     targetId: file.id,
     metadata: { previousStatus: file.status },
   });
+  if (file.status !== "approved") {
+    await notify(file.uploadedById, {
+      type: "file.approved",
+      title: `"${file.title}" was approved`,
+      body: "It's now visible to everyone in your course.",
+      link: `/files/${file.id}`,
+    });
+  }
   return updatedFile;
 }
 
@@ -418,6 +432,12 @@ async function rejectFileAsModerator(id, actor, reason) {
     actorId: actor.id,
     targetId: file.id,
     metadata: { previousStatus: file.status, reason: updatedFile.rejectionReason },
+  });
+  await notify(file.uploadedById, {
+    type: "file.rejected",
+    title: `"${file.title}" was not approved`,
+    body: updatedFile.rejectionReason ?? "A moderator rejected this upload.",
+    link: "/profile",
   });
   return updatedFile;
 }

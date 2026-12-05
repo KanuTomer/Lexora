@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import EmailVerificationBanner from "../components/EmailVerificationBanner.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import Topbar from "../components/Topbar.jsx";
 import { AcademicProvider } from "../context/AcademicContext.jsx";
@@ -24,6 +25,7 @@ export default function AppLayout() {
           <Sidebar isOpen={isNavOpen} onClose={() => setIsNavOpen(false)} />
           <main className="min-w-0 flex-1">
             <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+              <EmailVerificationBanner />
               <Outlet />
             </div>
           </main>

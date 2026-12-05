@@ -1,4 +1,4 @@
-import { Building2, BookOpen, CalendarRange, GraduationCap, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { Building2, BookOpen, CalendarRange, GraduationCap, LayoutDashboard, LogOut, ScrollText, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import ThemeSwitcher from "../../components/ThemeSwitcher.jsx";
 import Button from "../../components/ui/Button.jsx";
@@ -12,6 +12,7 @@ const links = [
   { to: "/admin/courses", label: "Courses", icon: GraduationCap },
   { to: "/admin/semesters", label: "Semesters", icon: CalendarRange },
   { to: "/admin/subjects", label: "Subjects", icon: BookOpen },
+  { to: "/admin/audit", label: "Audit log", icon: ScrollText },
 ];
 
 const linkClass = ({ isActive }) =>

@@ -1,15 +1,11 @@
-const path = require("path");
 const multer = require("multer");
+const { ALLOWED_FORMATS_LABEL, isAcceptedUpload } = require("../utils/fileFormats");
 
 const storage = multer.memoryStorage();
-const allowedUploadMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
-const allowedUploadExtensions = new Set([".pdf", ".png", ".jpg", ".jpeg"]);
 
 function validateUploadFile(req, file, callback) {
-  const extension = path.extname(file.originalname || "").toLowerCase();
-
-  if (!allowedUploadMimeTypes.has(file.mimetype) || !allowedUploadExtensions.has(extension)) {
-    const error = new Error("Invalid file type. Only PDF, PNG, JPG, and JPEG files are allowed.");
+  if (!isAcceptedUpload(file.originalname, file.mimetype)) {
+    const error = new Error(`Invalid file type. Upload a ${ALLOWED_FORMATS_LABEL} file.`);
     error.statusCode = 400;
     return callback(error);
   }
