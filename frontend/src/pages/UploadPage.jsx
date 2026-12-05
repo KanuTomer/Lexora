@@ -11,6 +11,7 @@ import { cx } from "../components/ui/cx.js";
 import { formatBytes } from "../components/files/fileUtils.js";
 import { useAcademic } from "../context/AcademicContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { invalidateFileData } from "../lib/queryClient.js";
 import { uploadFile } from "../services/api.js";
 
 const maxFileSize = 10 * 1024 * 1024;
@@ -97,7 +98,8 @@ export default function UploadPage() {
     try {
       setProgress(0);
       await uploadFile(formData, { onProgress: setProgress });
-      toast(isTrusted ? "File uploaded and live." : "File uploaded. It will appear once a moderator approves it.");
+      invalidateFileData();
+      toast(isTrusted ? "File uploaded and live." : "File uploaded. A moderator will review it; you can follow its status on your profile.");
       navigate(`/subjects/${subjectId}`);
     } catch (uploadError) {
       console.error("Upload failed", uploadError);

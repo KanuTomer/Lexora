@@ -18,7 +18,7 @@ export function Field({ label, htmlFor, hint, error, children, className }) {
         </label>
       ) : null}
       {children}
-      {error ? <p className="mt-1.5 text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="mt-1.5 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
       {!error && hint ? <p className="mt-1.5 text-xs text-muted">{hint}</p> : null}
     </div>
   );

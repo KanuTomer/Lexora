@@ -12,6 +12,7 @@ const { buildPaginationMeta, parsePagination } = require("../utils/pagination");
 
 const allowedFileTypes = new Set(["notes", "assignment", "test-paper", "syllabus"]);
 const allowedSorts = new Set(["recent", "downloads"]);
+const allowedStatuses = new Set(["pending", "approved", "rejected"]);
 const allowedUploadMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
 const allowedUploadExtensions = new Set([".pdf", ".png", ".jpg", ".jpeg"]);
 
@@ -174,6 +175,19 @@ async function uploadFile({ body, file, user, req }) {
   });
 }
 
+// Listings show approved files only, except to moderators and to uploaders listing their
+// own files, who see every status (what is still waiting for review, what was rejected).
+function resolveStatusFilter(query, user) {
+  const isOwnListing = Boolean(user?.id) && query.uploadedById === user.id;
+  if (canModerate(user)) {
+    return query.status ?? (isOwnListing ? undefined : "approved");
+  }
+  if (isOwnListing) {
+    return allowedStatuses.has(query.status) ? query.status : undefined;
+  }
+  return "approved";
+}
+
 async function listFiles(query, user) {
   const { page, limit, skip, take } = parsePagination(query);
   const sort = allowedSorts.has(query.sort) ? query.sort : "recent";
@@ -194,7 +208,7 @@ async function listFiles(query, user) {
     semesterId: query.semesterId,
     uploadedById: query.uploadedById,
     fileType: query.fileType,
-    status: canModerate(user) ? (query.status ?? "approved") : "approved",
+    status: resolveStatusFilter(query, user),
     isStale: query.isStale,
     subjectWhere: shouldUseSharedCatalog ? undefined : subjectWhere,
     orderBy: getOrderBy(sort),

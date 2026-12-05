@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { LogOut, Menu, Search, Upload, UserRound } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Avatar from "./Avatar.jsx";
+import ThemeSwitcher from "./ThemeSwitcher.jsx";
 import Button, { IconButton } from "./ui/Button.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
@@ -90,7 +91,7 @@ export default function Topbar({ onMenuClick }) {
           <Menu className="h-5 w-5" aria-hidden="true" />
         </IconButton>
         <Link to="/dashboard" className="flex shrink-0 items-center md:w-56" aria-label="Lexora dashboard">
-          <img className="h-6" src="/lexora.svg" alt="Lexora" />
+          <img className="h-6 dark:invert" src="/lexora.svg" alt="Lexora" />
         </Link>
 
         <div className="hidden max-w-xl flex-1 md:block">{searchForm}</div>
@@ -112,10 +113,14 @@ export default function Topbar({ onMenuClick }) {
               <Avatar user={currentUser} size="sm" />
             </button>
             {isMenuOpen ? (
-              <div className="absolute right-0 top-11 z-40 w-56 overflow-hidden rounded-xl border border-line bg-canvas py-1 text-sm shadow-pop" role="menu">
+              <div className="absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-xl border border-line bg-canvas py-1 text-sm shadow-pop" role="menu">
                 <div className="border-b border-line px-3 py-2.5">
                   <p className="truncate font-medium text-ink">{currentUser?.name || currentUser?.username}</p>
                   {currentUser?.email ? <p className="truncate text-xs text-muted">{currentUser.email}</p> : null}
+                </div>
+                <div className="border-b border-line px-3 py-2.5">
+                  <p className="mb-1.5 text-xs font-medium text-muted">Theme</p>
+                  <ThemeSwitcher className="flex w-full" />
                 </div>
                 <Link
                   className="flex items-center gap-2 px-3 py-2 text-ink hover:bg-surface"
@@ -127,7 +132,7 @@ export default function Topbar({ onMenuClick }) {
                   Profile
                 </Link>
                 <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 hover:bg-red-50"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-red-600 hover:bg-red-50 dark:text-red-400"
                   type="button"
                   role="menuitem"
                   onClick={handleLogout}

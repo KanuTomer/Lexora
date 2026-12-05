@@ -3,28 +3,9 @@ import FileList from "../components/files/FileList.jsx";
 import { Alert } from "../components/ui/Field.jsx";
 import { ListSkeleton, PageHeader } from "../components/ui/States.jsx";
 import { useBookmarks } from "../hooks/useBookmarks.js";
-import { deleteFile, updateFile } from "../services/api.js";
 
 export default function BookmarksPage() {
-  const {
-    bookmarkedFiles,
-    bookmarkedIds,
-    bookmarkError,
-    isLoadingBookmarks,
-    removeBookmarkedFile,
-    toggleBookmark,
-    updateBookmarkedFile,
-  } = useBookmarks();
-
-  async function handleUpdateFile(fileId, payload) {
-    const updatedFile = await updateFile(fileId, payload);
-    updateBookmarkedFile(updatedFile);
-  }
-
-  async function handleDeleteFile(fileId) {
-    await deleteFile(fileId);
-    removeBookmarkedFile(fileId);
-  }
+  const { bookmarkedFiles, bookmarkError, isLoadingBookmarks } = useBookmarks();
 
   return (
     <div>
@@ -35,14 +16,7 @@ export default function BookmarksPage() {
       {isLoadingBookmarks ? (
         <ListSkeleton />
       ) : (
-        <FileList
-          bookmarkedIds={bookmarkedIds}
-          files={bookmarkedFiles}
-          onUpdateFile={handleUpdateFile}
-          onDeleteFile={handleDeleteFile}
-          onToggleBookmark={toggleBookmark}
-          emptyMessage="Star a file from any list to keep it here."
-        />
+        <FileList files={bookmarkedFiles} emptyMessage="Star a file from any list to keep it here." />
       )}
     </div>
   );

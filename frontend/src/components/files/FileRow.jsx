@@ -9,7 +9,6 @@ export default function FileRow({
   file,
   showSubject,
   isOwner,
-  canManage,
   isBookmarked,
   isReported,
   onPreview,
@@ -37,7 +36,7 @@ export default function FileRow({
           <Star className="h-4 w-4" fill={isBookmarked ? "currentColor" : "none"} aria-hidden="true" />
         </IconButton>
       ) : null}
-      {canManage && isOwner ? (
+      {isOwner ? (
         <>
           <IconButton label="Edit file" onClick={() => onEdit(file)}>
             <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -80,6 +79,7 @@ export default function FileRow({
             <Badge className="font-mono">{file.subject.subjectCode}</Badge>
           ) : null}
           {file.status === "pending" ? <Badge tone="amber">Pending review</Badge> : null}
+          {file.status === "rejected" ? <Badge tone="rose">Rejected</Badge> : null}
           {file.isStale ? <Badge>Stale</Badge> : null}
         </div>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
@@ -100,6 +100,15 @@ export default function FileRow({
             {file.downloads ?? 0}
           </span>
         </p>
+        {file.status === "rejected" && isOwner ? (
+          <p className="mt-1.5 text-xs text-rose-700">
+            {file.rejectionReason ? `Rejected by a moderator: ${file.rejectionReason}` : "Rejected by a moderator."}
+            <span className="block text-muted">Other students can’t see it.</span>
+          </p>
+        ) : null}
+        {file.status === "pending" && isOwner ? (
+          <p className="mt-1.5 text-xs text-muted">Waiting for a moderator. Other students will see it once it’s approved.</p>
+        ) : null}
         <div className="-ml-2 mt-1 flex items-center sm:hidden">{actions}</div>
       </div>
 

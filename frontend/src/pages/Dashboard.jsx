@@ -1,5 +1,5 @@
 import { BookOpen, Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import FileFilters from "../components/FileFilters.jsx";
 import FileList from "../components/files/FileList.jsx";
@@ -9,8 +9,7 @@ import { Alert } from "../components/ui/Field.jsx";
 import { EmptyState, ListSkeleton, PageHeader, Skeleton } from "../components/ui/States.jsx";
 import { useAcademic } from "../context/AcademicContext.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-import { useBookmarks } from "../hooks/useBookmarks.js";
-import { deleteFile, getFiles, updateFile } from "../services/api.js";
+import { emptyPage, paginationProps, useFiles, usePage } from "../hooks/queries.js";
 
 function SubjectTiles({ subjects, isLoading }) {
   if (isLoading) {
@@ -58,71 +57,25 @@ function SubjectTiles({ subjects, isLoading }) {
 }
 
 export default function Dashboard() {
-  const [files, setFiles] = useState([]);
-  const [isLoadingFiles, setIsLoadingFiles] = useState(false);
-  const [error, setError] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
   const [sortBy, setSortBy] = useState("recent");
-  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [meta, setMeta] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const { currentUser } = useAuth();
   const { selectedCourse, selectedSemester, selectedSemesterId, semesterSubjects, isLoadingSubjects, subjectError } = useAcademic();
-  const { bookmarkedIds, bookmarkError, toggleBookmark } = useBookmarks();
+  const [page, setPage] = usePage(`${selectedSemesterId}|${activeFilter}|${sortBy}|${limit}`);
+  const filesQuery = useFiles(
+    {
+      page,
+      limit,
+      semesterId: selectedSemesterId,
+      fileType: activeFilter === "all" ? undefined : activeFilter,
+      sort: sortBy,
+    },
+    { enabled: Boolean(selectedSemesterId) },
+  );
+  const { data: files, meta } = filesQuery.data ?? emptyPage;
+  const error = filesQuery.isError ? "Failed to load files" : "";
   const firstName = (currentUser?.name || currentUser?.username || "").split(" ")[0];
-
-  useEffect(() => {
-    setPage(1);
-  }, [activeFilter, limit, selectedSemesterId, sortBy]);
-
-  useEffect(() => {
-    if (isLoadingSubjects || !selectedSemesterId) {
-      setFiles([]);
-      return;
-    }
-
-    async function loadSemesterFiles() {
-      try {
-        setError("");
-        setIsLoadingFiles(true);
-        const result = await getFiles({
-          page,
-          limit,
-          semesterId: selectedSemesterId,
-          fileType: activeFilter === "all" ? undefined : activeFilter,
-          sort: sortBy,
-        });
-        setFiles(result.data);
-        setMeta(result.meta);
-      } catch (loadError) {
-        console.error("Failed to fetch files", loadError);
-        setError("Failed to load files");
-      } finally {
-        setIsLoadingFiles(false);
-      }
-    }
-
-    loadSemesterFiles();
-  }, [activeFilter, isLoadingSubjects, limit, page, selectedSemesterId, sortBy]);
-
-  function handleDownload(updatedFile) {
-    setFiles((currentFiles) =>
-      currentFiles.map((file) => (file.id === updatedFile.id ? updatedFile : file)),
-    );
-  }
-
-  async function handleUpdateFile(fileId, payload) {
-    const updatedFile = await updateFile(fileId, payload);
-    setFiles((currentFiles) =>
-      currentFiles.map((file) => (file.id === updatedFile.id ? updatedFile : file)),
-    );
-  }
-
-  async function handleDeleteFile(fileId) {
-    await deleteFile(fileId);
-    setFiles((currentFiles) => currentFiles.filter((file) => file.id !== fileId));
-    setMeta((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
-  }
 
   return (
     <div className="space-y-8">
@@ -141,7 +94,7 @@ export default function Dashboard() {
         }
       />
 
-      {subjectError || error || bookmarkError ? <Alert>{subjectError || error || bookmarkError}</Alert> : null}
+      {subjectError || error ? <Alert>{subjectError || error}</Alert> : null}
 
       <section aria-labelledby="subjects-heading">
         <h2 id="subjects-heading" className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">
@@ -160,26 +113,14 @@ export default function Dashboard() {
         <div className="mb-4">
           <FileFilters activeFilter={activeFilter} onChange={setActiveFilter} />
         </div>
-        {isLoadingSubjects || isLoadingFiles ? (
+        {isLoadingSubjects || filesQuery.isLoading ? (
           <ListSkeleton />
         ) : (
           <FileList
-            bookmarkedIds={bookmarkedIds}
             files={files}
-            onDownload={handleDownload}
-            onUpdateFile={handleUpdateFile}
-            onDeleteFile={handleDeleteFile}
-            onToggleBookmark={toggleBookmark}
             emptyMessage="Nobody has shared anything for this semester yet."
             emptyAction={<Button to="/upload" size="sm">Upload the first file</Button>}
-            pagination={{
-              page: meta.page,
-              limit: meta.limit,
-              total: meta.total,
-              totalPages: meta.totalPages,
-              onPageChange: setPage,
-              onLimitChange: setLimit,
-            }}
+            pagination={paginationProps(meta, setPage, setLimit)}
           />
         )}
       </section>

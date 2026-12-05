@@ -1,34 +1,18 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { createContext, useContext, useMemo, useState } from "react";
 import { getSubjects } from "../services/api.js";
 
 const AcademicContext = createContext(null);
+const noSubjects = [];
 
 export function AcademicProvider({ children }) {
-  const [subjects, setSubjects] = useState([]);
-  const [selectedCourseId, setSelectedCourseId] = useState("");
-  const [selectedSemesterId, setSelectedSemesterId] = useState("");
-  const [isLoadingSubjects, setIsLoadingSubjects] = useState(true);
-  const [subjectError, setSubjectError] = useState("");
-
-  useEffect(() => {
-    async function loadSubjects() {
-      try {
-        setSubjectError("");
-        setIsLoadingSubjects(true);
-        const data = await getSubjects();
-        setSubjects(data);
-        setSelectedCourseId(data[0]?.courseId ?? "");
-        setSelectedSemesterId(data[0]?.semesterId ?? "");
-      } catch (error) {
-        console.error("Failed to load academic context", error);
-        setSubjectError("Failed to load academic structure");
-      } finally {
-        setIsLoadingSubjects(false);
-      }
-    }
-
-    loadSubjects();
-  }, []);
+  const subjectsQuery = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
+  const subjects = subjectsQuery.data ?? noSubjects;
+  const [chosenCourseId, setSelectedCourseId] = useState("");
+  const [chosenSemesterId, setSelectedSemesterId] = useState("");
+  // Until the user picks one, default to the course and semester of the first subject.
+  const selectedCourseId = chosenCourseId || subjects[0]?.courseId || "";
+  const selectedSemesterId = chosenSemesterId || subjects[0]?.semesterId || "";
 
   const selectedCourse = useMemo(
     () => subjects.find((subject) => subject.courseId === selectedCourseId)?.course ?? null,
@@ -73,8 +57,8 @@ export function AcademicProvider({ children }) {
     selectedSemesterId,
     semesters,
     semesterSubjects,
-    isLoadingSubjects,
-    subjectError,
+    isLoadingSubjects: subjectsQuery.isPending,
+    subjectError: subjectsQuery.isError ? "Failed to load academic structure" : "",
     setSelectedCourseId,
     setSelectedSemesterId,
   };

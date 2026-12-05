@@ -56,7 +56,7 @@ export default function PaginationControls({ page, limit, totalPages, total, onP
           ) : (
             <button
               key={item}
-              className={cx(pageButton, item === page ? "bg-brand-700 font-medium text-white" : "text-ink hover:bg-canvas")}
+              className={cx(pageButton, item === page ? "bg-primary font-medium text-white" : "text-ink hover:bg-canvas")}
               type="button"
               aria-current={item === page ? "page" : undefined}
               onClick={() => onPageChange(item)}

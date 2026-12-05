@@ -1,17 +1,26 @@
 /** @type {import('tailwindcss').Config} */
 
-// Colours are CSS variables (see src/index.css) so a dark theme can later swap them
-// without touching components.
+// Colours are CSS variables (see src/index.css), so the dark theme swaps them without
+// touching components.
 const token = (name) => `rgb(var(--color-${name}) / <alpha-value>)`;
+const scale = (name) =>
+  Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, token(`${name}-${step}`)]));
 
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
       colors: {
-        brand: Object.fromEntries(
-          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, token(`brand-${step}`)]),
-        ),
+        brand: scale("brand"),
+        red: scale("red"),
+        amber: scale("amber"),
+        emerald: scale("emerald"),
+        green: scale("green"),
+        sky: scale("sky"),
+        rose: scale("rose"),
+        slate: scale("slate"),
+        primary: { DEFAULT: token("primary"), hover: token("primary-hover") },
         ink: token("ink"),
         muted: token("muted"),
         line: token("line"),

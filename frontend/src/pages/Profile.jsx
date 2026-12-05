@@ -1,366 +1,320 @@
-import { useEffect, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Camera, Pencil } from "lucide-react";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 import Avatar from "../components/Avatar.jsx";
 import Breadcrumb from "../components/Breadcrumb.jsx";
 import FileFilters from "../components/FileFilters.jsx";
 import FileList from "../components/files/FileList.jsx";
+import { formatDate } from "../components/files/fileUtils.js";
 import FileSort from "../components/FileSort.jsx";
-import { useAuth } from "../context/AuthContext.jsx";
+import Badge from "../components/ui/Badge.jsx";
+import Button from "../components/ui/Button.jsx";
+import { useFeedback } from "../components/ui/Feedback.jsx";
+import { Alert, Field, compactSelectClass, inputClass, selectClass } from "../components/ui/Field.jsx";
+import Modal from "../components/ui/Modal.jsx";
+import { ListSkeleton, Skeleton } from "../components/ui/States.jsx";
+import Tabs from "../components/ui/Tabs.jsx";
 import { useAcademic } from "../context/AcademicContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { emptyPage, paginationProps, useFiles, usePage } from "../hooks/queries.js";
 import { useBookmarks } from "../hooks/useBookmarks.js";
-import { deleteFile, getColleges, getFiles, getMe, getPrograms, getUserProfile, updateFile, updateMe, uploadAvatar } from "../services/api.js";
+import { queryClient } from "../lib/queryClient.js";
+import { getColleges, getMe, getPrograms, getUserProfile, updateMe, uploadAvatar } from "../services/api.js";
 
-function formatDate(value) {
-  if (!value) {
-    return "-";
-  }
+const statusOptions = [
+  ["", "All statuses"],
+  ["approved", "Published"],
+  ["pending", "Pending review"],
+  ["rejected", "Rejected"],
+];
 
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
+function EditProfileModal({ profile, onClose, onSaved }) {
+  const [draft, setDraft] = useState({
+    username: profile.username ?? "",
+    name: profile.name ?? "",
+    email: profile.email ?? "",
+    collegeId: profile.collegeId ?? "",
+    programId: profile.programId ?? "",
+  });
+  const colleges = useQuery({ queryKey: ["colleges"], queryFn: getColleges }).data ?? [];
+  const programs =
+    useQuery({
+      queryKey: ["programs", draft.collegeId],
+      queryFn: () => getPrograms({ collegeId: draft.collegeId }),
+      enabled: Boolean(draft.collegeId),
+    }).data ?? [];
+  const save = useMutation({ mutationFn: updateMe, onSuccess: onSaved });
+  const changesProgramme = draft.collegeId !== (profile.collegeId ?? "") || draft.programId !== (profile.programId ?? "");
+  const set = (field) => (event) => setDraft((current) => ({ ...current, [field]: event.target.value }));
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Edit profile"
+      size="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="profile-form" disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="profile-form"
+        className="grid gap-4 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(draft);
+        }}
+      >
+        {save.isError ? <Alert className="sm:col-span-2">{save.error.response?.data?.message ?? "Could not update your profile."}</Alert> : null}
+        {changesProgramme && profile.role === "user" ? (
+          <Alert tone="warning" className="sm:col-span-2">
+            Changing your college or programme makes you a restricted uploader again: your next uploads wait for a moderator.
+          </Alert>
+        ) : null}
+        <Field label="Username" htmlFor="profile-username">
+          <input id="profile-username" className={inputClass} value={draft.username} onChange={set("username")} />
+        </Field>
+        <Field label="Email" htmlFor="profile-email">
+          <input id="profile-email" className={inputClass} type="email" value={draft.email} onChange={set("email")} />
+        </Field>
+        <Field label="Name" htmlFor="profile-name" className="sm:col-span-2">
+          <input id="profile-name" className={inputClass} value={draft.name} onChange={set("name")} />
+        </Field>
+        <Field label="College" htmlFor="profile-college">
+          <select
+            id="profile-college"
+            className={selectClass}
+            value={draft.collegeId}
+            onChange={(event) => setDraft((current) => ({ ...current, collegeId: event.target.value, programId: "" }))}
+          >
+            <option value="">Select college</option>
+            {colleges.map((college) => (
+              <option key={college.id} value={college.id}>
+                {college.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Programme" htmlFor="profile-program">
+          <select id="profile-program" className={selectClass} value={draft.programId} onChange={set("programId")} disabled={!draft.collegeId}>
+            <option value="">{draft.collegeId ? "Select programme" : "Select a college first"}</option>
+            {programs.map((program) => (
+              <option key={program.id} value={program.id}>
+                {program.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </form>
+    </Modal>
+  );
+}
+
+function Stat({ label, value }) {
+  return (
+    <div className="rounded-xl border border-line bg-canvas p-3 shadow-card sm:p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-ink">{value ?? 0}</p>
+    </div>
+  );
 }
 
 export default function Profile() {
   const { id } = useParams();
-  const { currentUser, loadCurrentUser, setCurrentUser } = useAuth();
+  const { currentUser, setCurrentUser } = useAuth();
   const { selectedCourse } = useAcademic();
+  const { toast } = useFeedback();
   const viewedUserId = id ?? currentUser?.id;
   const isOwnProfile = Boolean(currentUser?.id && viewedUserId === currentUser.id);
-  const [profile, setProfile] = useState(null);
   const [activeView, setActiveView] = useState("uploads");
   const [activeFilter, setActiveFilter] = useState("all");
+  const [status, setStatus] = useState("");
   const [sortBy, setSortBy] = useState("recent");
-  const [files, setFiles] = useState([]);
-  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
-  const [meta, setMeta] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
-  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
-  const [isLoadingFiles, setIsLoadingFiles] = useState(false);
-  const [error, setError] = useState("");
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [profileDraft, setProfileDraft] = useState({ username: "", name: "", email: "", collegeId: "", programId: "" });
-  const [profileSaveError, setProfileSaveError] = useState("");
-  const [colleges, setColleges] = useState([]);
-  const [programs, setPrograms] = useState([]);
-  const { bookmarkedFiles, bookmarkedIds, bookmarkError, removeBookmarkedFile, toggleBookmark, updateBookmarkedFile } =
-    useBookmarks();
+  const [isEditing, setIsEditing] = useState(false);
+  const [page, setPage] = usePage(`${viewedUserId}|${activeFilter}|${status}|${sortBy}|${limit}`);
+  const { bookmarkedFiles, isLoadingBookmarks } = useBookmarks();
 
-  useEffect(() => {
-    setPage(1);
-  }, [activeFilter, limit, sortBy, viewedUserId]);
+  const profileKey = ["profile", viewedUserId, isOwnProfile ? "me" : "public"];
+  const profileQuery = useQuery({
+    queryKey: profileKey,
+    queryFn: () => (isOwnProfile ? getMe() : getUserProfile(viewedUserId)),
+    enabled: Boolean(viewedUserId),
+  });
+  const profile = profileQuery.data;
 
-  useEffect(() => {
-    async function loadProfile() {
-      if (!viewedUserId) {
-        return;
-      }
+  const uploadsQuery = useFiles(
+    {
+      uploadedById: viewedUserId,
+      page,
+      limit,
+      fileType: activeFilter === "all" ? undefined : activeFilter,
+      status: isOwnProfile && status ? status : undefined,
+      sort: sortBy,
+    },
+    { enabled: Boolean(viewedUserId) && activeView === "uploads" },
+  );
+  const { data: files, meta } = uploadsQuery.data ?? emptyPage;
 
-      try {
-        setError("");
-        setIsLoadingProfile(true);
-        const user = isOwnProfile ? await getMe() : await getUserProfile(viewedUserId);
-        setProfile(user);
-        setProfileDraft({
-          username: user.username ?? "",
-          name: user.name ?? "",
-          email: user.email ?? "",
-          collegeId: user.collegeId ?? "",
-          programId: user.programId ?? "",
-        });
-        if (isOwnProfile) {
-          setCurrentUser(user);
-        }
-      } catch (loadError) {
-        console.error("Failed to load profile", loadError);
-        setError("Failed to load profile");
-      } finally {
-        setIsLoadingProfile(false);
-      }
-    }
-
-    loadProfile();
-  }, [isOwnProfile, setCurrentUser, viewedUserId]);
-
-  useEffect(() => {
-    async function loadUploads() {
-      if (!viewedUserId || activeView !== "uploads") {
-        return;
-      }
-
-      try {
-        setError("");
-        setIsLoadingFiles(true);
-        const result = await getFiles({
-          uploadedById: viewedUserId,
-          page,
-          limit,
-          fileType: activeFilter === "all" ? undefined : activeFilter,
-          sort: sortBy,
-        });
-        setFiles(result.data);
-        setMeta(result.meta);
-      } catch (loadError) {
-        console.error("Failed to load profile uploads", loadError);
-        setError("Failed to load files");
-      } finally {
-        setIsLoadingFiles(false);
-      }
-    }
-
-    loadUploads();
-  }, [activeFilter, activeView, limit, page, sortBy, viewedUserId]);
-
-  useEffect(() => {
-    if (!isEditModalOpen) {
-      return;
-    }
-
-    getColleges().then(setColleges).catch((loadError) => {
-      console.error("Failed to load colleges", loadError);
-      setError("Could not load colleges");
-    });
-  }, [isEditModalOpen]);
-
-  useEffect(() => {
-    if (!isEditModalOpen || !profileDraft.collegeId) {
-      setPrograms([]);
-      return;
-    }
-
-    getPrograms({ collegeId: profileDraft.collegeId }).then(setPrograms).catch((loadError) => {
-      console.error("Failed to load programs", loadError);
-      setError("Could not load programs");
-    });
-  }, [isEditModalOpen, profileDraft.collegeId]);
-
-  async function handleProfileSave(event) {
-    event.preventDefault();
-    setProfileSaveError("");
-
-    try {
-      const updatedUser = await updateMe(profileDraft);
-      setProfile(updatedUser);
-      setCurrentUser(updatedUser);
-      setIsEditModalOpen(false);
-    } catch (saveError) {
-      console.error("Failed to update profile", saveError);
-      setProfileSaveError(saveError.response?.data?.message ?? "Could not update profile");
-    }
+  function handleProfileSaved(updatedUser) {
+    queryClient.setQueryData(profileKey, (current) => ({ ...current, ...updatedUser }));
+    queryClient.invalidateQueries({ queryKey: ["profile"] });
+    setCurrentUser((current) => ({ ...current, ...updatedUser }));
   }
 
-  async function handleAvatarChange(event) {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
+  const avatar = useMutation({
+    mutationFn: (file) => {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      return uploadAvatar(formData);
+    },
+    onSuccess: (updatedUser) => {
+      handleProfileSaved(updatedUser);
+      toast("Profile photo updated.");
+    },
+    onError: (error) => toast(error.response?.data?.message ?? "Could not upload that photo.", { tone: "error" }),
+  });
 
-    const formData = new FormData();
-    formData.append("avatar", file);
-    const updatedUser = await uploadAvatar(formData);
-    setProfile(updatedUser);
-    setCurrentUser(updatedUser);
-    await loadCurrentUser();
-  }
-
-  function handleDownload(updatedFile) {
-    setFiles((currentFiles) =>
-      currentFiles.map((file) => (file.id === updatedFile.id ? updatedFile : file)),
+  if (profileQuery.isPending) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-32 w-full rounded-xl" />
+        <div className="grid grid-cols-3 gap-3">
+          {[0, 1, 2].map((key) => (
+            <Skeleton key={key} className="h-20 rounded-xl" />
+          ))}
+        </div>
+      </div>
     );
   }
 
-  async function handleUpdateFile(fileId, payload) {
-    const updatedFile = await updateFile(fileId, payload);
-    setFiles((currentFiles) =>
-      currentFiles.map((file) => (file.id === updatedFile.id ? updatedFile : file)),
-    );
-    updateBookmarkedFile(updatedFile);
+  if (profileQuery.isError || !profile) {
+    return <Alert>Failed to load this profile.</Alert>;
   }
 
-  async function handleDeleteFile(fileId) {
-    await deleteFile(fileId);
-    setFiles((currentFiles) => currentFiles.filter((file) => file.id !== fileId));
-    removeBookmarkedFile(fileId);
-  }
-
-  if (isLoadingProfile) {
-    return <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading profile...</div>;
-  }
-
-  if (error && !profile) {
-    return <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-sm text-red-700">{error}</div>;
-  }
+  const programme = [profile.college?.name, profile.program?.name].filter(Boolean).join(" · ") || selectedCourse?.name || "Programme not set";
 
   return (
     <div>
       <Breadcrumb items={[{ label: "Profile" }]} />
-      <section className="mb-5 rounded-lg border border-line bg-canvas p-4">
-        <div className="flex flex-wrap items-start gap-4">
-          <label className={isOwnProfile ? "cursor-pointer" : ""}>
+      <section className="mb-4 flex flex-col gap-4 rounded-xl border border-line bg-canvas p-4 shadow-card sm:flex-row sm:items-center sm:p-5">
+        {isOwnProfile ? (
+          <label className="group relative w-fit cursor-pointer rounded-full" title="Change profile photo">
             <Avatar user={profile} size="lg" />
-            {isOwnProfile ? (
-              <input className="sr-only" type="file" accept="image/*" onChange={handleAvatarChange} />
-            ) : null}
-          </label>
-          <div className="min-w-0 flex-1">
-            <p className="font-mono text-sm text-muted">@{profile?.username}</p>
-            <h1 className="text-2xl font-semibold">{profile?.name || profile?.username}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              {isOwnProfile ? <p className="text-sm text-muted">{profile?.email}</p> : null}
-              {profile?.role === "moderator" ? (
-                <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                  Moderator
-                </span>
-              ) : null}
-              {isOwnProfile && profile?.role === "user" ? (
-                <span className={[
-                  "rounded-lg border px-2 py-0.5 text-xs font-medium",
-                  profile?.uploadPrivilege === "trusted"
-                    ? "border-brand-200 bg-brand-50 text-brand-700"
-                    : "border-amber-200 bg-amber-50 text-amber-700",
-                ].join(" ")}>
-                  {profile?.uploadPrivilege === "trusted" ? "Trusted uploader" : "Restricted uploader"}
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-1 text-sm text-muted">
-              {[profile?.college?.name, profile?.program?.name].filter(Boolean).join(" - ") || selectedCourse?.name || "Program not selected"}
-            </p>
-            <p className="mt-1 text-sm text-muted">Joined {formatDate(profile?.createdAt)}</p>
-          </div>
-          {isOwnProfile ? (
-            <button
-              className="h-9 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface"
-              type="button"
-              onClick={() => {
-                setProfileSaveError("");
-                setIsEditModalOpen(true);
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+              <Camera className="h-5 w-5" aria-hidden="true" />
+            </span>
+            {avatar.isPending ? <span className="absolute inset-0 animate-pulse rounded-full bg-canvas/60" /> : null}
+            <input
+              className="sr-only"
+              type="file"
+              accept="image/*"
+              aria-label="Change profile photo"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) avatar.mutate(file);
+                event.target.value = "";
               }}
-            >
-              Edit
-            </button>
-          ) : null}
+            />
+          </label>
+        ) : (
+          <Avatar user={profile} size="lg" />
+        )}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{profile.name || profile.username}</h1>
+          <p className="text-sm text-muted">
+            @{profile.username}
+            {isOwnProfile && profile.email ? ` · ${profile.email}` : ""}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+            {profile.role === "moderator" ? <Badge tone="green">Moderator</Badge> : null}
+            {isOwnProfile && profile.role === "user" ? (
+              <Badge tone={profile.uploadPrivilege === "trusted" ? "brand" : "amber"}>
+                {profile.uploadPrivilege === "trusted" ? "Trusted uploader" : "Uploads reviewed first"}
+              </Badge>
+            ) : null}
+          </div>
+          <p className="mt-2 text-sm text-muted">{programme}</p>
+          <p className="text-sm text-muted">Joined {formatDate(profile.createdAt)}</p>
         </div>
+        {isOwnProfile ? (
+          <Button variant="secondary" className="self-start sm:self-center" onClick={() => setIsEditing(true)}>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+            Edit profile
+          </Button>
+        ) : null}
       </section>
 
-      <section className="mb-5 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-line p-3">
-          <p className="text-xs uppercase text-muted">Uploads</p>
-          <p className="mt-1 text-2xl font-semibold">{profile?.stats?.uploadsCount ?? 0}</p>
-        </div>
-        <div className="rounded-lg border border-line p-3">
-          <p className="text-xs uppercase text-muted">Downloads</p>
-          <p className="mt-1 text-2xl font-semibold">{profile?.stats?.totalDownloads ?? 0}</p>
-        </div>
-        <div className="rounded-lg border border-line p-3">
-          <p className="text-xs uppercase text-muted">Bookmarks</p>
-          <p className="mt-1 text-2xl font-semibold">{profile?.stats?.bookmarksCount ?? 0}</p>
-        </div>
+      <section className="mb-6 grid grid-cols-3 gap-3">
+        <Stat label="Uploads" value={profile.stats?.uploadsCount} />
+        <Stat label="Downloads" value={profile.stats?.totalDownloads} />
+        <Stat label="Bookmarks" value={profile.stats?.bookmarksCount} />
       </section>
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1">
-          {["uploads", "bookmarks"].map((view) => (
-            <button
-              key={view}
-              className={[
-                "h-9 rounded-lg border px-3 text-sm font-medium capitalize",
-                activeView === view
-                  ? "border-brand-700 bg-brand-700 text-white"
-                  : "border-line bg-canvas text-muted hover:bg-surface hover:text-ink",
-              ].join(" ")}
-              type="button"
-              onClick={() => setActiveView(view)}
-            >
-              {view}
-            </button>
-          ))}
-        </div>
-        {activeView === "uploads" ? <FileSort value={sortBy} onChange={setSortBy} /> : null}
-      </div>
+      <Tabs
+        className="mb-4"
+        label="Profile sections"
+        tabs={isOwnProfile ? [{ value: "uploads", label: "Uploads" }, { value: "bookmarks", label: "Bookmarks" }] : [{ value: "uploads", label: "Uploads" }]}
+        value={activeView}
+        onChange={setActiveView}
+      />
 
       {activeView === "uploads" ? (
         <>
-          <div className="mb-3">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <FileFilters activeFilter={activeFilter} onChange={setActiveFilter} />
+            <div className="flex flex-wrap items-center gap-3">
+              {isOwnProfile ? (
+                <label className="flex items-center gap-2 text-sm text-muted">
+                  Status
+                  <select className={compactSelectClass} value={status} onChange={(event) => setStatus(event.target.value)}>
+                    {statusOptions.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <FileSort value={sortBy} onChange={setSortBy} />
+            </div>
           </div>
-          {error || bookmarkError ? <p className="mb-3 text-sm text-red-600">{error || bookmarkError}</p> : null}
-          {isLoadingFiles ? (
-            <div className="rounded-lg border border-line p-6 text-sm text-muted">Loading files...</div>
+          {uploadsQuery.isError ? <Alert className="mb-4">Failed to load files.</Alert> : null}
+          {uploadsQuery.isLoading ? (
+            <ListSkeleton />
           ) : (
             <FileList
-              bookmarkedIds={bookmarkedIds}
               files={files}
-              onDownload={handleDownload}
-              onUpdateFile={handleUpdateFile}
-              onDeleteFile={handleDeleteFile}
-              onToggleBookmark={toggleBookmark}
-              pagination={{
-                page: meta.page,
-                limit: meta.limit,
-                total: meta.total,
-                totalPages: meta.totalPages,
-                onPageChange: setPage,
-                onLimitChange: setLimit,
-              }}
+              emptyMessage={isOwnProfile ? "You haven't uploaded anything that matches." : "No uploads yet."}
+              emptyAction={isOwnProfile ? <Button to="/upload" size="sm">Upload a file</Button> : undefined}
+              pagination={paginationProps(meta, setPage, setLimit)}
             />
           )}
         </>
-      ) : isOwnProfile ? (
-        <FileList
-          bookmarkedIds={bookmarkedIds}
-          files={bookmarkedFiles}
-          onUpdateFile={handleUpdateFile}
-          onDeleteFile={handleDeleteFile}
-          onToggleBookmark={toggleBookmark}
-        />
+      ) : isLoadingBookmarks ? (
+        <ListSkeleton />
       ) : (
-        <div className="rounded-lg border border-dashed border-line p-6 text-sm text-muted">
-          Bookmarks are private.
-        </div>
+        <FileList files={bookmarkedFiles} emptyMessage="Star a file from any list to keep it here." />
       )}
-      {isEditModalOpen ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 px-4" role="dialog" aria-modal="true" onClick={() => setIsEditModalOpen(false)}>
-          <form className="w-full max-w-3xl rounded-lg border border-line bg-canvas p-4 shadow-lg" onSubmit={handleProfileSave} onClick={(event) => event.stopPropagation()}>
-            <h2 className="text-lg font-semibold">Edit profile</h2>
-            {profileSaveError ? (
-              <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{profileSaveError}</p>
-            ) : null}
-            {(profileDraft.collegeId !== profile?.collegeId || profileDraft.programId !== profile?.programId) && profile?.role === "user" ? (
-              <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                Changing your college or program will reset your upload status to restricted. Future uploads will need moderator approval.
-              </p>
-            ) : null}
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-medium">Username
-                <input className="mt-1 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.username} onChange={(event) => setProfileDraft((draft) => ({ ...draft, username: event.target.value }))} />
-              </label>
-              <label className="block text-sm font-medium">Email
-                <input className="mt-1 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" type="email" value={profileDraft.email} onChange={(event) => setProfileDraft((draft) => ({ ...draft, email: event.target.value }))} />
-              </label>
-              <label className="block text-sm font-medium sm:col-span-2">Name
-                <input className="mt-1 h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.name} onChange={(event) => setProfileDraft((draft) => ({ ...draft, name: event.target.value }))} />
-              </label>
-              <label className="block text-sm font-medium">College
-                <select className="mt-1 h-10 w-full rounded-lg border border-line bg-canvas px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.collegeId} onChange={(event) => setProfileDraft((draft) => ({ ...draft, collegeId: event.target.value, programId: "" }))}>
-                  <option value="">Select college</option>
-                  {colleges.map((college) => <option key={college.id} value={college.id}>{college.name}</option>)}
-                </select>
-              </label>
-              <label className="block text-sm font-medium">Program
-                <select className="mt-1 h-10 w-full rounded-lg border border-line bg-canvas px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20" value={profileDraft.programId} onChange={(event) => setProfileDraft((draft) => ({ ...draft, programId: event.target.value }))} disabled={!profileDraft.collegeId}>
-                  <option value="">{profileDraft.collegeId ? "Select program" : "Select college first"}</option>
-                  {programs.map((program) => <option key={program.id} value={program.id}>{program.name}</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="mt-5 flex justify-end gap-2 border-t border-line pt-4">
-              <button className="h-9 rounded-lg border border-line bg-canvas px-3 text-sm font-medium hover:bg-surface" type="button" onClick={() => setIsEditModalOpen(false)}>Cancel</button>
-              <button className="h-9 rounded-lg border border-brand-700 bg-brand-700 px-3 text-sm font-medium text-white" type="submit">Save</button>
-            </div>
-          </form>
-        </div>
+
+      {isEditing ? (
+        <EditProfileModal
+          profile={profile}
+          onClose={() => setIsEditing(false)}
+          onSaved={(updatedUser) => {
+            handleProfileSaved(updatedUser);
+            setIsEditing(false);
+            toast("Profile updated.");
+          }}
+        />
       ) : null}
     </div>
   );

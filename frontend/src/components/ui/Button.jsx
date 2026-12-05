@@ -2,10 +2,10 @@ import { Link } from "react-router-dom";
 import { cx } from "./cx.js";
 
 const variants = {
-  primary: "bg-brand-700 text-white shadow-sm hover:bg-brand-800 disabled:bg-brand-700",
+  primary: "bg-primary text-white shadow-sm hover:bg-primary-hover disabled:bg-primary",
   secondary: "border border-line bg-canvas text-ink shadow-sm hover:bg-surface",
   ghost: "text-muted hover:bg-surface hover:text-ink",
-  danger: "bg-red-600 text-white shadow-sm hover:bg-red-700 disabled:bg-red-600",
+  danger: "bg-red-600 text-white shadow-sm hover:bg-red-700 disabled:bg-red-600 dark:hover:bg-red-500",
 };
 
 const sizes = {
@@ -45,7 +45,7 @@ export function IconButton({ label, className, tone = "default", children, ...pr
     <button
       className={cx(
         "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-        tone === "danger" ? "hover:bg-red-50 hover:text-red-600" : "hover:bg-brand-50 hover:text-brand-700",
+        tone === "danger" ? "hover:bg-red-50 hover:text-red-600 dark:hover:text-red-400" : "hover:bg-brand-50 hover:text-brand-700",
         className,
       )}
       type="button"

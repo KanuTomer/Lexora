@@ -76,7 +76,7 @@ function SidebarContent() {
 
       <nav aria-label="Subjects">
         <p className="mb-1.5 px-3 text-xs font-semibold uppercase tracking-wide text-muted">Subjects</p>
-        {subjectError ? <p className="px-3 text-sm text-red-600">{subjectError}</p> : null}
+        {subjectError ? <p className="px-3 text-sm text-red-600 dark:text-red-400">{subjectError}</p> : null}
         {isLoadingSubjects ? (
           <div className="space-y-2 px-3">
             {[0, 1, 2, 3].map((key) => (
@@ -127,7 +127,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
       <div className={cx("fixed inset-0 z-40 md:hidden", isOpen ? "" : "pointer-events-none")} aria-hidden={!isOpen}>
         <div
-          className={cx("absolute inset-0 bg-ink/40 transition-opacity", isOpen ? "opacity-100" : "opacity-0")}
+          className={cx("absolute inset-0 bg-black/50 transition-opacity", isOpen ? "opacity-100" : "opacity-0")}
           onClick={onClose}
         />
         <aside
@@ -139,7 +139,7 @@ export default function Sidebar({ isOpen, onClose }) {
           inert={isOpen ? undefined : ""}
         >
           <div className="flex h-16 items-center justify-between border-b border-line px-4">
-            <img className="h-6" src="/lexora.svg" alt="Lexora" />
+            <img className="h-6 dark:invert" src="/lexora.svg" alt="Lexora" />
             <IconButton label="Close menu" onClick={onClose}>
               <X className="h-5 w-5" aria-hidden="true" />
             </IconButton>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { queryClient } from "../lib/queryClient.js";
 import { getMe } from "../services/api.js";
 
 const AuthContext = createContext(null);
@@ -33,12 +34,15 @@ export function AuthProvider({ children }) {
     }
   }
 
+  // Cached data belongs to whoever was signed in, so drop it when the session changes.
   function setSession(session) {
+    queryClient.clear();
     localStorage.setItem("token", session.token);
     setCurrentUser(session.user);
   }
 
   function clearSession() {
+    queryClient.clear();
     localStorage.removeItem("token");
     setCurrentUser(null);
   }

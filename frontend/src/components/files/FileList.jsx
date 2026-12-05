@@ -6,15 +6,14 @@ import PaginationControls from "../PaginationControls.jsx";
 import { useFeedback } from "../ui/Feedback.jsx";
 import { EmptyState } from "../ui/States.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { incrementDownload, reportFile } from "../../services/api.js";
+import { useBookmarks } from "../../hooks/useBookmarks.js";
+import { invalidateFileData, patchCachedFile } from "../../lib/queryClient.js";
+import { deleteFile, incrementDownload, reportFile, updateFile } from "../../services/api.js";
 
+// Rows plus everything you can do with a file: preview, open, bookmark, report, and edit
+// or delete your own. Changes go through the API and refresh the cached lists.
 export default function FileList({
   files = [],
-  bookmarkedIds = new Set(),
-  onDownload,
-  onUpdateFile,
-  onDeleteFile,
-  onToggleBookmark,
   emptyMessage = "No files yet — be the first to upload one.",
   emptyAction,
   pagination,
@@ -22,6 +21,7 @@ export default function FileList({
 }) {
   const { currentUser } = useAuth();
   const { toast, confirm } = useFeedback();
+  const { bookmarkedIds, toggleBookmark } = useBookmarks();
   const currentUserId = currentUser?.id ?? null;
   // Keyed per user so report flags do not leak between accounts on a shared browser.
   const reportedStorageKey = `reportedFileIds:${currentUserId ?? "anonymous"}`;
@@ -29,7 +29,6 @@ export default function FileList({
   const [previewFile, setPreviewFile] = useState(null);
   const [editingFile, setEditingFile] = useState(null);
   const [reportingFile, setReportingFile] = useState(null);
-  const canManage = Boolean(currentUserId && (onUpdateFile || onDeleteFile));
 
   function handleOpenFile(file) {
     // Open synchronously inside the click handler; opening after an await gets
@@ -41,12 +40,13 @@ export default function FileList({
     }
 
     incrementDownload(file.id)
-      .then((updatedFile) => onDownload?.(updatedFile))
+      .then(patchCachedFile)
       .catch((error) => console.error("Failed to record download", error));
   }
 
   async function handleSave(file, payload) {
-    await onUpdateFile?.(file.id, payload);
+    await updateFile(file.id, payload);
+    invalidateFileData();
     setEditingFile(null);
     toast("File updated.");
   }
@@ -63,7 +63,8 @@ export default function FileList({
     }
 
     try {
-      await onDeleteFile?.(file.id);
+      await deleteFile(file.id);
+      invalidateFileData();
       toast("File deleted.");
     } catch (error) {
       console.error("Failed to delete file", error);
@@ -96,12 +97,11 @@ export default function FileList({
             file={file}
             showSubject={variant !== "subject"}
             isOwner={Boolean(currentUserId) && file.uploadedById === currentUserId}
-            canManage={canManage}
             isBookmarked={bookmarkedIds.has(file.id)}
             isReported={reportedIds.has(file.id)}
             onPreview={setPreviewFile}
             onOpen={handleOpenFile}
-            onToggleBookmark={onToggleBookmark}
+            onToggleBookmark={currentUserId ? toggleBookmark : undefined}
             onReport={setReportingFile}
             onEdit={setEditingFile}
             onDelete={handleDelete}

@@ -1,6 +1,11 @@
+import { Building2, BookOpen, GraduationCap, Users } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import Button from "../../components/ui/Button.jsx";
+import { Alert, Field } from "../../components/ui/Field.jsx";
+import { PageHeader, Skeleton } from "../../components/ui/States.jsx";
 import { importAdminAcademicData } from "../../services/api.js";
+import { Panel, errorMessage, useAdminAction, useColleges } from "./adminShared.jsx";
 
 const sampleImport = `{
   "college": {
@@ -24,63 +29,74 @@ const sampleImport = `{
   ]
 }`;
 
+function StatCard({ icon: Icon, label, value, to, isLoading }) {
+  return (
+    <Link to={to} className="group rounded-xl border border-line bg-canvas p-4 shadow-card transition hover:border-brand-300 hover:shadow-pop">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="mt-3 block text-2xl font-semibold text-ink">{isLoading ? <Skeleton className="h-7 w-10" /> : value}</span>
+      <span className="text-sm text-muted group-hover:text-ink">{label}</span>
+    </Link>
+  );
+}
+
 export default function AdminDashboard() {
+  const collegesQuery = useColleges();
+  const colleges = collegesQuery.data;
+  const sum = (field) => colleges.reduce((total, college) => total + (college._count?.[field] ?? 0), 0);
   const [jsonText, setJsonText] = useState(sampleImport);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [parseError, setParseError] = useState("");
+  const importData = useAdminAction(importAdminAcademicData, { success: "Import finished.", failure: "Import failed." });
+  const summary = importData.data?.summary;
 
-  async function handleImport(event) {
+  function handleImport(event) {
     event.preventDefault();
-    setMessage("");
-    setError("");
-
+    setParseError("");
+    let payload;
     try {
-      setIsSubmitting(true);
-      const payload = JSON.parse(jsonText);
-      const result = await importAdminAcademicData(payload);
-      setMessage(
-        `Imported ${result.summary.courses} courses, ${result.summary.semesters} semesters, and ${result.summary.subjects} subjects.`,
-      );
-    } catch (importError) {
-      console.error("Import failed", importError);
-      setError(importError.response?.data?.message ?? importError.message ?? "Import failed");
-    } finally {
-      setIsSubmitting(false);
+      payload = JSON.parse(jsonText);
+    } catch (error) {
+      setParseError(`That isn't valid JSON: ${error.message}`);
+      return;
     }
+    importData.mutate(payload);
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold">Admin Overview</h1>
-        <p className="mt-1 text-sm text-muted">Manage academic data without entering the normal student workspace.</p>
+    <div className="space-y-6">
+      <PageHeader title="Overview" description="Academic setup and accounts across every college." />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard icon={Building2} label="Colleges" value={colleges.length} to="/admin/colleges" isLoading={collegesQuery.isPending} />
+        <StatCard icon={GraduationCap} label="Courses" value={sum("courses")} to="/admin/courses" isLoading={collegesQuery.isPending} />
+        <StatCard icon={Users} label="Users" value={sum("users")} to="/admin/users" isLoading={collegesQuery.isPending} />
+        <StatCard icon={BookOpen} label="Subjects" value="Manage" to="/admin/subjects" />
       </div>
 
-      <div className="grid gap-3 md:grid-cols-3">
-        <Link className="rounded-lg border border-line bg-canvas p-4 hover:bg-surface" to="/admin/users">Manage users</Link>
-        <Link className="rounded-lg border border-line bg-canvas p-4 hover:bg-surface" to="/admin/colleges">Manage colleges</Link>
-        <Link className="rounded-lg border border-line bg-canvas p-4 hover:bg-surface" to="/admin/subjects">Manage subjects</Link>
-      </div>
-
-      <form className="rounded-lg border border-line bg-canvas p-4" onSubmit={handleImport}>
-        <h2 className="font-semibold">Bulk academic import</h2>
-        <p className="mt-1 text-sm text-muted">Paste JSON to upsert one college, its courses, semesters, and subjects.</p>
-        {message ? <p className="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">{message}</p> : null}
-        {error ? <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
-        <textarea
-          className="mt-3 h-80 w-full rounded-lg border border-line p-3 font-mono text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-          value={jsonText}
-          onChange={(event) => setJsonText(event.target.value)}
-        />
-        <button
-          className="mt-3 rounded-lg border border-brand-700 bg-brand-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-          type="submit"
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? "Importing..." : "Import JSON"}
-        </button>
-      </form>
+      <Panel title="Bulk import" description="Paste JSON to add or update one college with its courses, semesters and subjects. Entries that already exist are updated, not duplicated.">
+        <form className="space-y-3" onSubmit={handleImport}>
+          {parseError ? <Alert>{parseError}</Alert> : null}
+          {importData.isError ? <Alert>{errorMessage(importData.error, "Import failed.")}</Alert> : null}
+          {summary ? (
+            <Alert tone="success">
+              Imported {summary.courses} courses, {summary.semesters} semesters and {summary.subjects} subjects.
+            </Alert>
+          ) : null}
+          <Field label="Import JSON" htmlFor="import-json">
+            <textarea
+              id="import-json"
+              className="h-72 w-full rounded-lg border border-line bg-canvas p-3 font-mono text-xs text-ink outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+              spellCheck="false"
+              value={jsonText}
+              onChange={(event) => setJsonText(event.target.value)}
+            />
+          </Field>
+          <Button type="submit" disabled={importData.isPending}>
+            {importData.isPending ? "Importing…" : "Import"}
+          </Button>
+        </form>
+      </Panel>
     </div>
   );
 }

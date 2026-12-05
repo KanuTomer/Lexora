@@ -17,7 +17,7 @@ export default function FileFilters({ activeFilter, onChange }) {
           className={cx(
             "h-8 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors",
             activeFilter === filter.value
-              ? "bg-brand-700 text-white shadow-sm"
+              ? "bg-primary text-white shadow-sm"
               : "bg-canvas text-muted ring-1 ring-inset ring-line hover:text-ink",
           )}
           type="button"

@@ -18,7 +18,8 @@ async function findMany(filters = {}) {
       course: { select: { id: true, name: true, code: true } },
       semester: { select: { id: true, number: true } },
       catalog: { select: { id: true, collegeId: true, subjectCode: true, canonicalName: true } },
-      _count: { select: { files: true } },
+      // Students only see approved files, so only those count.
+      _count: { select: { files: { where: { status: "approved" } } } },
     },
   });
 }

@@ -52,7 +52,7 @@ export default function LandingPage() {
   }, [currentUser, isLoadingUser, navigate]);
 
   return (
-    <main className="min-h-screen bg-canvas text-ink">
+    <main className="theme-light min-h-screen bg-canvas text-ink">
       <section
         className="relative overflow-hidden border-b border-line bg-brand-800 bg-no-repeat"
       >

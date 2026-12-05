@@ -85,17 +85,13 @@ export async function getSubjects() {
   return response.data.data;
 }
 
-export async function getFiles(params = {}) {
-  const response = await api.get("/files", { params });
+export async function getFiles(params = {}, { signal } = {}) {
+  const response = await api.get("/files", { params, signal });
   return response.data;
 }
 
-export async function getFilesBySubject(subjectId, params = {}) {
-  return getFiles({ ...params, subjectId });
-}
-
-export async function searchFiles(params = {}) {
-  const response = await api.get("/search", { params });
+export async function searchFiles(params = {}, { signal } = {}) {
+  const response = await api.get("/search", { params, signal });
   return response.data;
 }
 
@@ -137,13 +133,13 @@ export async function toggleBookmark(fileId) {
   return response.data.data;
 }
 
-export async function getModerationFiles(params = {}) {
-  const response = await api.get("/moderation", { params });
+export async function getModerationFiles(params = {}, { signal } = {}) {
+  const response = await api.get("/moderation", { params, signal });
   return response.data;
 }
 
-export async function getStaleModerationFiles(params = {}) {
-  const response = await api.get("/moderation/stale", { params });
+export async function getStaleModerationFiles(params = {}, { signal } = {}) {
+  const response = await api.get("/moderation/stale", { params, signal });
   return response.data;
 }
 
@@ -171,6 +167,11 @@ export async function deleteModerationFile(id) {
   await api.post(`/moderation/${id}/delete`);
 }
 
+export async function rejectModerationFile(id, reason) {
+  const response = await api.post(`/moderation/${id}/reject`, { reason });
+  return response.data.data;
+}
+
 export async function ignoreModerationFile(id) {
   const response = await api.post(`/moderation/${id}/ignore`);
   return response.data.data;
@@ -181,8 +182,8 @@ export async function keepModerationFile(id) {
   return response.data.data;
 }
 
-export async function getReportedModerationFiles(params = {}) {
-  const response = await api.get("/moderation/reported", { params });
+export async function getReportedModerationFiles(params = {}, { signal } = {}) {
+  const response = await api.get("/moderation/reported", { params, signal });
   return response.data;
 }
 
