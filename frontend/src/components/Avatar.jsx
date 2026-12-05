@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 
 export default function Avatar({ user, size = "md", className = "" }) {
@@ -7,10 +7,9 @@ export default function Avatar({ user, size = "md", className = "" }) {
     md: "h-10 w-10 text-sm",
     lg: "h-20 w-20 text-2xl",
   };
-  const [hasImageError, setHasImageError] = useState(false);
-  useEffect(() => {
-    setHasImageError(false);
-  }, [user?.avatarUrl]);
+  // Remembering which URL failed means a new avatar URL gets a fresh attempt.
+  const [failedUrl, setFailedUrl] = useState(null);
+  const hasImageError = Boolean(user?.avatarUrl) && failedUrl === user.avatarUrl;
   const initials = useMemo(
     () =>
       user?.name
@@ -31,7 +30,7 @@ export default function Avatar({ user, size = "md", className = "" }) {
         className={`${dimensions[size]} rounded-full object-cover bg-surface ${className}`}
         src={avatarSrc}
         alt={user.name ?? "User avatar"}
-        onError={() => setHasImageError(true)}
+        onError={() => setFailedUrl(user?.avatarUrl)}
       />
     );
   }

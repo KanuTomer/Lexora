@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "../components/Sidebar.jsx";
 import Topbar from "../components/Topbar.jsx";
@@ -8,10 +8,13 @@ export default function AppLayout() {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const location = useLocation();
 
-  // Close the mobile drawer whenever the user navigates.
-  useEffect(() => {
+  // Close the mobile drawer whenever the user navigates (adjusting state during render
+  // instead of in an effect avoids an extra render pass).
+  const [navPath, setNavPath] = useState(location.pathname);
+  if (navPath !== location.pathname) {
+    setNavPath(location.pathname);
     setIsNavOpen(false);
-  }, [location.pathname]);
+  }
 
   return (
     <AcademicProvider>

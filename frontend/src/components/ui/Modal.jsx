@@ -13,7 +13,11 @@ export default function Modal({ open, onClose, title, description, size = "md", 
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
-  onCloseRef.current = onClose;
+
+  // Keep the latest onClose without re-running the open/close effect below.
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) {

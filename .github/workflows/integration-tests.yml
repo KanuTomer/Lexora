@@ -1,0 +1,60 @@
+name: Integration Tests
+
+# Runs the backend suite (backend/test) against a throwaway Postgres container, so it
+# never touches the live database. The Newman smoke tests in api-tests.yml still check
+# the deployed API.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lexora
+          POSTGRES_PASSWORD: lexora
+          POSTGRES_DB: lexora_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lexora"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      DATABASE_URL: postgresql://lexora:lexora@localhost:5432/lexora_test
+      TEST_DATABASE_URL: postgresql://lexora:lexora@localhost:5432/lexora_test
+      JWT_SECRET: ci-test-secret
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Install Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Run integration tests
+        run: npm test

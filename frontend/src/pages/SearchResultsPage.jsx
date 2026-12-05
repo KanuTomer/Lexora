@@ -10,7 +10,7 @@ import { emptyPage, paginationProps, usePage, useSearch } from "../hooks/queries
 export default function SearchResultsPage() {
   const [searchParams] = useSearchParams();
   const query = searchParams.get("q")?.trim() ?? "";
-  const [sortBy, setSortBy] = useState("recent");
+  const [sortBy, setSortBy] = useState("relevance");
   const [limit, setLimit] = useState(10);
   const [page, setPage] = usePage(`${query}|${sortBy}|${limit}`);
   const searchQuery = useSearch({ q: query, page, limit, sort: sortBy }, { enabled: Boolean(query) });
@@ -24,7 +24,7 @@ export default function SearchResultsPage() {
       <PageHeader
         title={query ? `Results for “${query}”` : "Search"}
         description={query && !isLoading ? `${meta.total} ${meta.total === 1 ? "file" : "files"} found` : "Search by title, subject code or contributor."}
-        actions={<FileSort value={sortBy} onChange={setSortBy} />}
+        actions={<FileSort value={sortBy} onChange={setSortBy} withRelevance />}
       />
 
       {error ? <Alert className="mb-4">{error}</Alert> : null}

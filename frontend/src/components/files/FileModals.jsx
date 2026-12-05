@@ -1,5 +1,5 @@
 import { ExternalLink, FileText } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { getPreviewKind, reportReasons } from "./fileUtils.js";
 import { fileTypeMeta } from "../ui/Badge.jsx";
 import Button from "../ui/Button.jsx";
@@ -55,13 +55,14 @@ export function EditFileModal({ file, onClose, onSave }) {
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    if (file) {
-      setTitle(file.title);
-      setFileType(file.fileType);
-      setError("");
-    }
-  }, [file]);
+  // Reset the form when a different file is opened.
+  const [formFile, setFormFile] = useState(null);
+  if (file && file !== formFile) {
+    setFormFile(file);
+    setTitle(file.title);
+    setFileType(file.fileType);
+    setError("");
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -121,12 +122,13 @@ export function ReportFileModal({ file, onClose, onSubmit }) {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (file) {
-      setReason(reportReasons[0]);
-      setError("");
-    }
-  }, [file]);
+  // Reset the form when a different file is opened.
+  const [formFile, setFormFile] = useState(null);
+  if (file && file !== formFile) {
+    setFormFile(file);
+    setReason(reportReasons[0]);
+    setError("");
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();

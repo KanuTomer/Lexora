@@ -59,12 +59,36 @@ function searchMany(filters = {}) {
     orderBy: filters.orderBy ?? { createdAt: "desc" },
     skip: filters.skip,
     take: filters.take,
-    include,
+    ...(filters.select ? { select: filters.select } : { include }),
   });
 }
 
 function countSearch(where) {
   return prisma.file.count({ where });
+}
+
+// Full-text match over the title (weight A), subject and catalog codes and names (B) and
+// the uploader's name (C). Returns approved file ids with their rank, best first. The
+// caller applies tenant scope with Prisma, so the scope rules live in one place.
+// codePattern is an ILIKE pattern so a partial subject code ("209") still matches "CS209".
+function rankSearchMatches(tsQuery, codePattern) {
+  return prisma.$queryRaw`
+    SELECT f.id, ts_rank(d.doc, q.query) AS rank
+    FROM files f
+    JOIN subjects s ON s.id = f."subjectId"
+    LEFT JOIN subject_catalogs c ON c.id = f."subjectCatalogId"
+    JOIN users u ON u.id = f."uploadedById"
+    CROSS JOIN LATERAL (
+      SELECT
+        setweight(to_tsvector('simple', coalesce(f.title, '')), 'A') ||
+        setweight(to_tsvector('simple', concat_ws(' ', s."subjectCode", s."subjectName", c."subjectCode", c."canonicalName")), 'B') ||
+        setweight(to_tsvector('simple', concat_ws(' ', u.name, u.username)), 'C') AS doc
+    ) d
+    CROSS JOIN to_tsquery('simple', ${tsQuery}) AS q(query)
+    WHERE f.status = 'approved'
+      AND (d.doc @@ q.query OR s."subjectCode" ILIKE ${codePattern} OR c."subjectCode" ILIKE ${codePattern})
+    ORDER BY rank DESC, f."createdAt" DESC, f.id DESC
+  `;
 }
 
 function findReported(filters = {}) {
@@ -160,6 +184,7 @@ module.exports = {
   countMany,
   searchMany,
   countSearch,
+  rankSearchMatches,
   findReported,
   countReported,
   findStale,

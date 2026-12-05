@@ -12,6 +12,7 @@ const { buildPaginationMeta, parsePagination } = require("../utils/pagination");
 
 const allowedFileTypes = new Set(["notes", "assignment", "test-paper", "syllabus"]);
 const allowedSorts = new Set(["recent", "downloads"]);
+const allowedSearchSorts = new Set(["relevance", "recent", "downloads"]);
 const allowedStatuses = new Set(["pending", "approved", "rejected"]);
 const allowedUploadMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg"]);
 const allowedUploadExtensions = new Set([".pdf", ".png", ".jpg", ".jpeg"]);
@@ -179,6 +180,10 @@ async function uploadFile({ body, file, user, req }) {
 // own files, who see every status (what is still waiting for review, what was rejected).
 function resolveStatusFilter(query, user) {
   const isOwnListing = Boolean(user?.id) && query.uploadedById === user.id;
+  // status is an enum column, so an unknown value would fail inside Prisma as a 500.
+  if (query.status && !allowedStatuses.has(query.status)) {
+    throw createHttpError("Invalid status filter", 400);
+  }
   if (canModerate(user)) {
     return query.status ?? (isOwnListing ? undefined : "approved");
   }
@@ -442,52 +447,58 @@ async function keepStaleFileAsModerator(id, actor) {
   return updatedFile;
 }
 
+// Turns free text into a prefix tsquery: "data struct" -> "data:* & struct:*". Only
+// letters and digits survive, so user input can never form tsquery syntax.
+function toPrefixTsQuery(text) {
+  const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.slice(0, 8).map((word) => `${word}:*`).join(" & ");
+}
+
 async function searchFiles(query, user) {
   const q = query.q?.trim();
   const { page, limit, skip, take } = parsePagination(query);
-  const sort = allowedSorts.has(query.sort) ? query.sort : "recent";
+  const sort = allowedSearchSorts.has(query.sort) ? query.sort : "relevance";
   const subjectWhere = getSubjectScope(user);
+  const tsQuery = q ? toPrefixTsQuery(q) : "";
 
-  if (!q) {
+  if (!tsQuery) {
     return {
       data: [],
       meta: buildPaginationMeta(0, page, limit),
     };
   }
 
+  const codePattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  const matches = await fileRepository.rankSearchMatches(tsQuery, codePattern);
   const where = {
-    AND: [
-      {
-        OR: [
-          { title: { contains: q, mode: "insensitive" } },
-          { subject: { subjectCode: { contains: q, mode: "insensitive" } } },
-          { subject: { subjectName: { contains: q, mode: "insensitive" } } },
-          { subjectCatalog: { subjectCode: { contains: q, mode: "insensitive" } } },
-          { subjectCatalog: { canonicalName: { contains: q, mode: "insensitive" } } },
-          { uploadedBy: { name: { contains: q, mode: "insensitive" } } },
-          { uploadedBy: { username: { contains: q, mode: "insensitive" } } },
-        ],
-      },
-      Object.keys(subjectWhere).length > 0
-        ? {
-            OR: [
-              { subject: subjectWhere },
-              { subjectCatalog: { subjects: { some: subjectWhere } } },
-            ],
-          }
-        : {},
-    ],
-    status: "approved",
+    id: { in: matches.map((match) => match.id) },
+    ...(Object.keys(subjectWhere).length > 0
+      ? {
+          OR: [
+            { subject: subjectWhere },
+            { subjectCatalog: { subjects: { some: subjectWhere } } },
+          ],
+        }
+      : {}),
   };
 
-  const [files, total] = await Promise.all([
-    fileRepository.searchMany({ where, orderBy: getOrderBy(sort), skip, take }),
-    fileRepository.countSearch(where),
-  ]);
+  if (sort !== "relevance") {
+    const [files, total] = await Promise.all([
+      fileRepository.searchMany({ where, orderBy: getOrderBy(sort), skip, take }),
+      fileRepository.countSearch(where),
+    ]);
+    return { data: files, meta: buildPaginationMeta(total, page, limit) };
+  }
+
+  // Relevance order comes from the ranked ids; scope them, then load one page.
+  const scopedIds = new Set((await fileRepository.searchMany({ where, select: { id: true } })).map((file) => file.id));
+  const pageIds = matches.map((match) => match.id).filter((id) => scopedIds.has(id)).slice(skip, skip + take);
+  const files = await fileRepository.searchMany({ where: { id: { in: pageIds } } });
+  const byId = new Map(files.map((file) => [file.id, file]));
 
   return {
-    data: files,
-    meta: buildPaginationMeta(total, page, limit),
+    data: pageIds.map((id) => byId.get(id)).filter(Boolean),
+    meta: buildPaginationMeta(scopedIds.size, page, limit),
   };
 }
 

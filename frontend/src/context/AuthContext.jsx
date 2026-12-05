@@ -12,28 +12,6 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [isLoadingUser, setIsLoadingUser] = useState(Boolean(localStorage.getItem("token")));
 
-  async function loadCurrentUser() {
-    if (!localStorage.getItem("token")) {
-      setCurrentUser(null);
-      setIsLoadingUser(false);
-      return null;
-    }
-
-    try {
-      setIsLoadingUser(true);
-      const user = await getMe();
-      setCurrentUser(user);
-      return user;
-    } catch (error) {
-      console.error("Failed to load current user", error);
-      localStorage.removeItem("token");
-      setCurrentUser(null);
-      return null;
-    } finally {
-      setIsLoadingUser(false);
-    }
-  }
-
   // Cached data belongs to whoever was signed in, so drop it when the session changes.
   function setSession(session) {
     queryClient.clear();
@@ -49,7 +27,19 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     legacySessionKeys.forEach((key) => localStorage.removeItem(key));
-    loadCurrentUser();
+    if (!localStorage.getItem("token")) {
+      return;
+    }
+
+    // isLoadingUser starts true when a token exists, so this only settles the state.
+    getMe()
+      .then((user) => setCurrentUser(user))
+      .catch((error) => {
+        console.error("Failed to load current user", error);
+        localStorage.removeItem("token");
+        setCurrentUser(null);
+      })
+      .finally(() => setIsLoadingUser(false));
   }, []);
 
   const value = useMemo(
@@ -57,7 +47,6 @@ export function AuthProvider({ children }) {
       clearSession,
       currentUser,
       isLoadingUser,
-      loadCurrentUser,
       setCurrentUser,
       setSession,
     }),

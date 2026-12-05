@@ -25,7 +25,14 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json({ limit: "2mb" }));
-app.use(morgan("dev"));
+// Express 5 leaves req.body undefined when no parser ran; services expect an object.
+app.use((req, res, next) => {
+  req.body ??= {};
+  next();
+});
+if (process.env.NODE_ENV !== "test") {
+  app.use(morgan("dev"));
+}
 
 app.get("/", (req, res) => {
   res.json({ status: "ok", service: "lexora-api" });

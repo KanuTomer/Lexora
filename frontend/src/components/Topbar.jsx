@@ -15,11 +15,15 @@ export default function Topbar({ onMenuClick }) {
   const navigate = useNavigate();
   const { clearSession, currentUser } = useAuth();
 
-  useEffect(() => {
-    if (location.pathname === "/search") {
-      setSearchValue(searchParams.get("q") ?? "");
+  // Mirror the URL's query into the box whenever a search page loads or its q changes.
+  const searchKey = location.pathname === "/search" ? searchParams.get("q") ?? "" : null;
+  const [syncedSearchKey, setSyncedSearchKey] = useState(null);
+  if (searchKey !== syncedSearchKey) {
+    setSyncedSearchKey(searchKey);
+    if (searchKey !== null) {
+      setSearchValue(searchKey);
     }
-  }, [location.pathname, searchParams]);
+  }
 
   useEffect(() => {
     const term = searchValue.trim();

@@ -1,6 +1,6 @@
 const dotenv = require("dotenv");
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 // Fail fast: without these the server would boot but every request would fail.
 const missingRequired = ["DATABASE_URL", "JWT_SECRET"].filter((name) => !process.env[name]);

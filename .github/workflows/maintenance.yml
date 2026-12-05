@@ -1,0 +1,26 @@
+name: Maintenance
+
+# Wakes the Render service once a day and runs moderation maintenance, because the
+# in-process cron misses its slot while the free instance sleeps. 03:00 UTC is 08:30 IST.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger moderation maintenance
+        env:
+          MAINTENANCE_TOKEN: ${{ secrets.MAINTENANCE_TOKEN }}
+        run: |
+          if [ -z "$MAINTENANCE_TOKEN" ]; then
+            echo "::error::Set the MAINTENANCE_TOKEN repository secret (same value as on Render)."
+            exit 1
+          fi
+          # Retries cover the cold start while Render wakes the instance.
+          curl --fail-with-body --silent --show-error \
+            --retry 6 --retry-delay 20 --retry-all-errors --max-time 120 \
+            -X POST -H "Authorization: Bearer $MAINTENANCE_TOKEN" \
+            https://lexora-bvpt.onrender.com/api/internal/maintenance

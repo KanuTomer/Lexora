@@ -82,6 +82,14 @@ async function validateUserRelations({ collegeId, programId }) {
 }
 
 function listUsers(query = {}) {
+  // Both columns are enums now, so an unknown value would fail inside Prisma as a 500.
+  if (query.role && !allowedRoles.has(query.role)) {
+    throw createHttpError("Invalid role filter", 400);
+  }
+  if (query.uploadPrivilege && !allowedPrivileges.has(query.uploadPrivilege)) {
+    throw createHttpError("Invalid upload privilege filter", 400);
+  }
+
   if (!query.collegeId) {
     if (!hasPagination(query)) return [];
     const { page, limit } = parsePagination(query, PAGE_OPTIONS);

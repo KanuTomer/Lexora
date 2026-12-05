@@ -7,12 +7,10 @@
 //
 // When a legacy file's content matches an existing asset, the file is pointed at that
 // asset and its own now-redundant Cloudinary copy is destroyed (in --apply mode only).
-require("dotenv").config();
 const crypto = require("crypto");
-const { PrismaClient } = require("@prisma/client");
 const { destroyAsset } = require("../src/services/cloudinary.service");
 
-const prisma = new PrismaClient();
+const prisma = require("../src/prismaClient");
 const apply = process.argv.includes("--apply");
 
 async function fetchHash(url) {

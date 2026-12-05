@@ -11,7 +11,7 @@ function errorHandler(error, req, res, next) {
     return next(error);
   }
 
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" && process.env.NODE_ENV !== "test") {
     console.error("Request error:", error);
     console.error("Stack:", error.stack);
   }

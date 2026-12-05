@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import { BookOpen, FolderKanban, Github, Linkedin, UploadCloud, Youtube } from "lucide-react";
+import { BookOpen, FolderKanban, UploadCloud } from "lucide-react";
+import { Github, Linkedin, Youtube } from "../components/BrandIcons.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const steps = [

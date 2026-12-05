@@ -4,7 +4,25 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  moderator
+  admin
+}
+
+enum UploadPrivilege {
+  restricted
+  trusted
+}
+
+// fileType stays a String: "test-paper" is not a valid Prisma enum identifier, and
+// mapping it would change the value the API returns.
+enum FileStatus {
+  pending
+  approved
+  rejected
 }
 
 model User {
@@ -13,8 +31,8 @@ model User {
   name      String?
   email     String     @unique
   password  String
-  role      String     @default("user")
-  uploadPrivilege String @default("restricted")
+  role      Role       @default(user)
+  uploadPrivilege UploadPrivilege @default(restricted)
   avatarUrl String?
   avatarPublicId String?
   collegeId String?
@@ -140,7 +158,7 @@ model File {
   subjectId    String
   subjectCatalogId String?
   uploadedById String
-  status       String     @default("pending")
+  status       FileStatus @default(pending)
   isStale      Boolean    @default(false)
   rejectionReason String?
   moderatedAt DateTime?
