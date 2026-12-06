@@ -1,5 +1,6 @@
 const prisma = require("../prismaClient");
 const auditService = require("./audit.service");
+const { notify } = require("./notification.service");
 
 const MAINTENANCE_COMPLETED_ACTION = "automation.maintenance.completed";
 
@@ -25,40 +26,106 @@ async function applyWithAudit(ids, updateMany, action, metadata) {
   return result;
 }
 
+// Restricted uploaders become trusted once moderators have approved enough of their
+// uploads, none of their files is currently reported, and nothing of theirs was
+// rejected recently. Account age alone no longer counts.
+const TRUSTED_AFTER_APPROVED_UPLOADS = 3;
+const REJECTION_COOLDOWN_DAYS = 30;
+// Pending uploads waiting this long are flagged to the course's moderators once.
+const ESCALATE_PENDING_AFTER_DAYS = 7;
+const DOWNLOAD_DAYS_KEPT = 7;
+
 async function promoteTrustedUsers() {
+  const approvedCounts = await prisma.file.groupBy({
+    by: ["uploadedById"],
+    where: { status: "approved", uploadedBy: { uploadPrivilege: "restricted", deletedAt: null, role: "user" } },
+    _count: { _all: true },
+    having: { uploadedById: { _count: { gte: TRUSTED_AFTER_APPROVED_UPLOADS } } },
+  });
+  if (approvedCounts.length === 0) {
+    return { count: 0 };
+  }
+
   const users = await prisma.user.findMany({
     where: {
-      createdAt: { lt: daysAgo(30) },
-      deletedAt: null,
-      uploadPrivilege: "restricted",
-      files: { none: { reportsCount: { gt: 0 } } },
+      id: { in: approvedCounts.map((row) => row.uploadedById) },
+      files: {
+        none: {
+          OR: [{ reportsCount: { gt: 0 } }, { status: "rejected", moderatedAt: { gte: daysAgo(REJECTION_COOLDOWN_DAYS) } }],
+        },
+      },
     },
     select: { id: true },
   });
 
   return applyWithAudit(
     users.map((user) => user.id),
-    (ids) => prisma.user.updateMany({ where: { id: { in: ids } }, data: { uploadPrivilege: "trusted" } }),
+    (ids) =>
+      prisma.user.updateMany({ where: { id: { in: ids }, uploadPrivilege: "restricted" }, data: { uploadPrivilege: "trusted" } }),
     "automation.user.promoted_trusted",
-    { uploadPrivilege: "trusted" },
+    { uploadPrivilege: "trusted", approvedUploadsRequired: TRUSTED_AFTER_APPROVED_UPLOADS },
   );
 }
 
-async function autoApprovePendingFiles() {
+// Moderators of the file's course, or every admin when the course has none.
+async function findReviewers(courseId, collegeId) {
+  const moderators = await prisma.user.findMany({
+    where: { role: "moderator", deletedAt: null, collegeId, program: { courseId } },
+    select: { id: true, role: true },
+  });
+  if (moderators.length > 0) {
+    return moderators;
+  }
+  return prisma.user.findMany({ where: { role: "admin", deletedAt: null }, select: { id: true, role: true } });
+}
+
+// Pending uploads are never approved automatically. Once one has waited a week it is
+// marked as escalated (once) and the course's reviewers get one reminder per course.
+async function escalatePendingFiles() {
   const files = await prisma.file.findMany({
-    where: { status: "pending", createdAt: { lt: daysAgo(30) }, reportsCount: 0 },
-    select: { id: true },
+    where: { status: "pending", escalatedAt: null, createdAt: { lt: daysAgo(ESCALATE_PENDING_AFTER_DAYS) } },
+    select: { id: true, subject: { select: { courseId: true, course: { select: { collegeId: true } } } } },
   });
 
-  return applyWithAudit(
+  const result = await applyWithAudit(
     files.map((file) => file.id),
     (ids) =>
       prisma.file.updateMany({
-        where: { id: { in: ids }, status: "pending", reportsCount: 0 },
-        data: { status: "approved" },
+        where: { id: { in: ids }, status: "pending", escalatedAt: null },
+        data: { escalatedAt: new Date() },
       }),
-    "automation.file.auto_approved",
+    "automation.file.escalated",
+    { waitedDays: ESCALATE_PENDING_AFTER_DAYS },
   );
+
+  const byCourse = new Map();
+  for (const file of files) {
+    const key = file.subject.courseId;
+    const entry = byCourse.get(key) ?? { collegeId: file.subject.course.collegeId, count: 0 };
+    entry.count += 1;
+    byCourse.set(key, entry);
+  }
+  const notified = new Set();
+  for (const [courseId, { collegeId, count }] of byCourse) {
+    for (const reviewer of await findReviewers(courseId, collegeId)) {
+      // An admin covering several courses gets a single reminder.
+      if (reviewer.role === "admin" && notified.has(reviewer.id)) continue;
+      notified.add(reviewer.id);
+      await notify(reviewer.id, {
+        type: "moderation.escalated",
+        title: reviewer.role === "admin" ? "Uploads are waiting for review" : `${count} ${count === 1 ? "upload has" : "uploads have"} waited over a week for review`,
+        body: "Pending uploads are no longer approved automatically. Approve or reject them in the Pending queue.",
+        link: reviewer.role === "admin" ? "/admin/moderation" : "/moderation",
+      });
+    }
+  }
+
+  return result;
+}
+
+// Download days only matter for today's de-duplication; keep a week for safety.
+async function pruneDownloadDays() {
+  return prisma.fileDownload.deleteMany({ where: { day: { lt: daysAgo(DOWNLOAD_DAYS_KEPT) } } });
 }
 
 async function markStaleFiles() {
@@ -75,7 +142,12 @@ async function markStaleFiles() {
 }
 
 async function runModerationMaintenance() {
-  const jobs = { promotedUsers: promoteTrustedUsers, approvedFiles: autoApprovePendingFiles, staleFiles: markStaleFiles };
+  const jobs = {
+    promotedUsers: promoteTrustedUsers,
+    escalatedFiles: escalatePendingFiles,
+    staleFiles: markStaleFiles,
+    prunedDownloadDays: pruneDownloadDays,
+  };
   const names = Object.keys(jobs);
   // allSettled: one failing job must not hide or block the others.
   const results = await Promise.allSettled(names.map((name) => jobs[name]()));
@@ -111,9 +183,11 @@ async function getLastMaintenanceRun() {
 }
 
 module.exports = {
-  autoApprovePendingFiles,
+  escalatePendingFiles,
   getLastMaintenanceRun,
   markStaleFiles,
   promoteTrustedUsers,
+  pruneDownloadDays,
+  TRUSTED_AFTER_APPROVED_UPLOADS,
   runModerationMaintenance,
 };

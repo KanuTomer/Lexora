@@ -15,6 +15,7 @@ import { Alert, Field, compactSelectClass, inputClass } from "../components/ui/F
 import Modal from "../components/ui/Modal.jsx";
 import { EmptyState, ListSkeleton, PageHeader } from "../components/ui/States.jsx";
 import Tabs from "../components/ui/Tabs.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { emptyPage, paginationProps, usePage } from "../hooks/queries.js";
 import { invalidateFileData } from "../lib/queryClient.js";
 import {
@@ -40,6 +41,10 @@ const queues = [
 const sortOptions = {
   reported: [
     ["reports", "Most reports"],
+    ["recent", "Recent"],
+  ],
+  pending: [
+    ["oldest", "Waiting longest"],
     ["recent", "Recent"],
   ],
   default: [
@@ -109,6 +114,14 @@ function RejectModal({ file, onClose, onSubmit, isSubmitting }) {
   );
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Pending uploads are never approved automatically, so show how long each has waited.
+function waitingLabel(file) {
+  const days = Math.floor((Date.now() - new Date(file.createdAt).getTime()) / DAY_MS);
+  return days >= 1 ? `Waiting ${days} ${days === 1 ? "day" : "days"}` : "Pending review";
+}
+
 function QueueItem({ file, queue, onPreview, onApprove, onReject, onDelete, onIgnore, onKeep }) {
   return (
     <li className="flex gap-3 p-3 sm:gap-4 sm:px-4">
@@ -122,7 +135,7 @@ function QueueItem({ file, queue, onPreview, onApprove, onReject, onDelete, onIg
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <FileTypeBadge type={file.fileType} />
           {file.subject?.subjectCode ? <Badge className="font-mono">{file.subject.subjectCode}</Badge> : null}
-          {file.status === "pending" ? <Badge tone="amber">Pending review</Badge> : null}
+          {file.status === "pending" ? <Badge tone="amber">{waitingLabel(file)}</Badge> : null}
           {file.isStale ? <Badge>Stale</Badge> : null}
           {file.reportsCount ? (
             <Badge tone="rose">
@@ -162,7 +175,7 @@ function QueueItem({ file, queue, onPreview, onApprove, onReject, onDelete, onIg
               Reject
             </Button>
           ) : null}
-          <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400" onClick={() => onDelete(file)}>
+          <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-400" onClick={() => onDelete(file)}>
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             Delete
           </Button>
@@ -187,7 +200,7 @@ function UploaderList() {
 
   return (
     <>
-      <p className="mb-3 text-sm text-muted">Trusted uploaders publish straight away; uploads from restricted ones wait in the Pending queue.</p>
+      <p className="mb-3 text-sm text-muted">Trusted uploaders publish straight away; uploads from restricted ones wait in the Pending queue. Restricted uploaders become trusted automatically after 3 approved uploads, if none of their files is reported and none was rejected in the last 30 days.</p>
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-canvas shadow-card">
         {users.map((user) => (
           <li key={user.id} className="flex flex-wrap items-center gap-3 p-3 sm:px-4">
@@ -220,7 +233,9 @@ export default function ModerationPanel() {
   const { confirm } = useFeedback();
   const [queue, setQueue] = useState("reported");
   const [activeFilter, setActiveFilter] = useState("all");
-  const [sorts, setSorts] = useState({ reported: "reports" });
+  const { currentUser } = useAuth();
+  const isAdmin = currentUser?.role === "admin";
+  const [sorts, setSorts] = useState({ reported: "reports", pending: "oldest" });
   const [limit, setLimit] = useState(10);
   const [previewFile, setPreviewFile] = useState(null);
   const [rejectingFile, setRejectingFile] = useState(null);
@@ -259,8 +274,15 @@ export default function ModerationPanel() {
 
   return (
     <div>
-      <Breadcrumb items={[{ label: "Moderation" }]} />
-      <PageHeader title="Moderation" description="Review reports and new uploads for your course, and decide who can publish directly." />
+      <Breadcrumb items={[{ label: "Moderation" }]} home={isAdmin ? { to: "/admin", label: "Admin" } : undefined} />
+      <PageHeader
+        title="Moderation"
+        description={
+          isAdmin
+            ? "Review reports and new uploads across every college, and decide who can publish directly."
+            : "Review reports and new uploads for your course, and decide who can publish directly."
+        }
+      />
 
       <Tabs
         className="mb-4"

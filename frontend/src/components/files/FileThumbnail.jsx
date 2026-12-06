@@ -16,9 +16,9 @@ export default function FileThumbnail({ file, className }) {
       {src ? (
         <img className="h-full w-full object-cover" src={src} alt="" loading="lazy" onError={() => setFailed(true)} />
       ) : (
-        <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-brand-400">
+        <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-brand-500">
           <Icon className="h-6 w-6" aria-hidden="true" />
-          {format ? <span className="text-[10px] font-semibold uppercase tracking-wide text-brand-600">{format}</span> : null}
+          {format ? <span className="text-[10px] font-semibold uppercase tracking-wide text-brand-700">{format}</span> : null}
         </span>
       )}
     </span>

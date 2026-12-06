@@ -14,7 +14,7 @@ export default function RatingStars({ value = 0, onRate, disabled = false, size 
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
             key={star}
-            className={cx(iconClass, star <= Math.round(value) ? "fill-amber-400 text-amber-400" : "text-line")}
+            className={cx(iconClass, star <= Math.round(value) ? "fill-amber-400 text-amber-600" : "text-line")}
             aria-hidden="true"
           />
         ))}
@@ -38,7 +38,7 @@ export default function RatingStars({ value = 0, onRate, disabled = false, size 
           onBlur={() => setHovered(0)}
           onClick={() => onRate(star === value ? 0 : star)}
         >
-          <Star className={cx(iconClass, star <= shown ? "fill-amber-400 text-amber-400" : "text-muted/50")} aria-hidden="true" />
+          <Star className={cx(iconClass, star <= shown ? "fill-amber-400 text-amber-600" : "text-muted/50")} aria-hidden="true" />
         </button>
       ))}
     </span>

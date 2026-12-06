@@ -22,25 +22,26 @@ Lexora is a study-material library for college classes. Students share notes, as
 
 **For students**
 
-- A library for each subject. Files can be filtered by type (notes, assignments, test papers, syllabus) and sorted by date or downloads.
+- A library for each subject. Files can be filtered by type (notes, assignments, test papers, syllabus) and sorted by date, downloads or rating. A download counts once per student per day.
 - Uploads in PDF, PNG, JPG, DOCX, PPTX and ZIP formats, up to 10 MB, with drag and drop and a progress bar. The server checks each file's real content against its extension.
 - In-browser preview of PDFs and images.
-- Search across titles, subject names and codes, and contributors. Matches word prefixes and ranks title matches first.
+- Search across titles, subject names and codes, and contributors. Matches word prefixes, ranks title matches first and highlights the matched words. Results can be filtered by type, semester and subject, and the search box suggests files while you type.
 - 1–5 star ratings and threaded comments on every file.
 - Notifications when an upload is approved or rejected, when someone comments on your file, and when someone replies to your comment.
-- Bookmarks, public profiles, and a moderator directory.
+- Bookmarks, public profiles, and a moderator directory. The dashboard remembers the semester you last picked.
 - Light and dark themes, and a layout that works on phones.
 
 **For moderators**
 
-- A review queue for uploads from new contributors, with approve, reject (with a reason) and delete actions.
+- A review queue for uploads from new contributors, with approve, reject (with a reason) and delete actions. Uploads are never approved automatically: the queue shows how long each one has waited, and moderators get a reminder when an upload has waited more than a week.
 - A queue of reported files.
 - A stale-content queue for files older than a year.
-- Upload privileges: a moderator can mark a contributor as trusted so their uploads publish without review.
+- Upload privileges: a moderator can mark a contributor as trusted so their uploads publish without review. Contributors become trusted automatically after 3 approved uploads, if none of their files is reported and none was rejected in the last 30 days.
 
 **For admins**
 
 - Management of colleges, courses, semesters, subjects and users, including role changes.
+- The moderation queues for every college.
 - Bulk import of a college's academic structure from JSON. A dry-run preview shows what would be created, renamed or left unchanged before anything is written.
 - An audit log of every admin, moderation and automated action, filterable by action and actor.
 - Usage analytics: active users, sign-ups, uploads per day (in IST), downloads, top files and the busiest subjects.
@@ -51,7 +52,7 @@ Lexora is a study-material library for college classes. Students share notes, as
 - Sessions in an httpOnly, SameSite=Lax cookie. The frontend never sees a token.
 - Email verification and password reset through [Resend](https://resend.com). Reset links are single-use and stored only as SHA-256 hashes.
 - Tenant isolation: students only see their own college's subjects and files.
-- Identical files are stored once (content-hash deduplication).
+- Identical files are stored once (content-hash deduplication). Avatars must really be PNG, JPEG or WebP (checked by content).
 - Rate limits on authentication routes, Helmet security headers, and enum-validated inputs.
 
 ## Screenshots
@@ -84,7 +85,8 @@ Express API on Render ── Prisma ──► PostgreSQL on Neon
    └── Google (ID-token checks for Google sign-in)
 
 GitHub Actions: API tests against production, integration tests against a throwaway
-Postgres, and a daily maintenance call (stale-file flags, auto-approvals, cleanup).
+Postgres, and a daily maintenance call (stale-file flags, review reminders, trusted-uploader
+promotion, cleanup).
 ```
 
 | Layer | Technology |
@@ -182,9 +184,10 @@ The integration suite covers:
 
 - authentication, Google sign-in, cookie sessions, email verification and password reset;
 - tenant isolation;
-- the upload and moderation flow, deduplication and file-format checks;
+- the upload and moderation flow, the moderation rules, deduplication, file-format and avatar checks;
 - ratings, comments and notifications;
-- search;
+- search, its filters and sorting by rating;
+- download counting;
 - import preview, the audit log, analytics and the maintenance endpoint.
 
 GitHub Actions runs it on every push to `main` and on every pull request, against a throwaway Postgres container. The Newman collection in `tests/` runs against the deployed API.

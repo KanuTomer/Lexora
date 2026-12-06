@@ -144,11 +144,16 @@ async function createAsset(data) {
   return prisma.fileAsset.create({ data });
 }
 
-function incrementDownloads(id) {
-  return prisma.file.update({
-    where: { id },
-    data: { downloads: { increment: 1 } },
-    include,
+// Counts a download once per user, file and day: the day row and the counter change
+// together, and a repeat on the same day changes neither. Returns the updated file, or
+// null when the download was already counted.
+function recordDownload(fileId, userId, day) {
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.fileDownload.createMany({ data: [{ fileId, userId, day }], skipDuplicates: true });
+    if (count === 0) {
+      return null;
+    }
+    return tx.file.update({ where: { id: fileId }, data: { downloads: { increment: 1 } }, include });
   });
 }
 
@@ -193,7 +198,7 @@ module.exports = {
   findAssetByHash,
   create,
   createAsset,
-  incrementDownloads,
+  recordDownload,
   updateById,
   deleteWithOrphanedAsset,
 };

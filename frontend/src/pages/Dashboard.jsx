@@ -106,7 +106,7 @@ export default function Dashboard() {
       <section aria-labelledby="files-heading">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id="files-heading" className="text-sm font-semibold uppercase tracking-wide text-muted">
-            {sortBy === "downloads" ? "Most downloaded" : "Latest files"}
+            {{ downloads: "Most downloaded", rating: "Highest rated" }[sortBy] ?? "Latest files"}
           </h2>
           <FileSort value={sortBy} onChange={setSortBy} />
         </div>

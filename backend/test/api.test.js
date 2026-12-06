@@ -703,6 +703,114 @@ describe("google sign-in", () => {
   });
 });
 
+describe("downloads, avatars and sorting", () => {
+  test("a download counts once per user per day", async () => {
+    const download = (user) => api.post(`/api/files/${ctx.sharedFile.id}/download`).set(auth(user)).expect(200);
+    const start = (await prisma.file.findUnique({ where: { id: ctx.sharedFile.id } })).downloads;
+    assert.equal((await download(ctx.reader)).body.data.downloads, start + 1);
+    assert.equal((await download(ctx.reader)).body.data.downloads, start + 1);
+    assert.equal((await download(ctx.newcomer)).body.data.downloads, start + 2);
+    assert.equal(await prisma.fileDownload.count({ where: { fileId: ctx.sharedFile.id } }), 2);
+  });
+
+  test("avatars must really be PNG, JPEG or WebP", async () => {
+    const send = (buffer, filename, contentType) =>
+      api.patch("/api/users/me/avatar").set(auth(ctx.reader)).attach("avatar", buffer, { filename, contentType });
+    await send(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"), "a.svg", "image/svg+xml").expect(400);
+    await send(Buffer.from("not really a png"), "a.png", "image/png").expect(400);
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png body")]);
+    const ok = await send(png, "a.png", "image/png");
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    const webp = Buffer.concat([Buffer.from("RIFF"), Buffer.from([1, 0, 0, 0]), Buffer.from("WEBPVP8 ")]);
+    await send(webp, "a.webp", "image/webp").expect(200);
+  });
+
+  test("lists and search sort by average rating", async () => {
+    const file = await prisma.file.findUnique({ where: { id: ctx.sharedFile.id } });
+    assert.equal(file.ratingAverage, file.ratingTotal / file.ratingCount);
+    const listed = await api.get("/api/files").query({ subjectId: ctx.A.subject.id, sort: "rating" }).set(auth(ctx.reader)).expect(200);
+    assert.equal(listed.body.data[0].id, ctx.sharedFile.id);
+    const searched = await api.get("/api/search").query({ q: "notes", sort: "rating" }).set(auth(ctx.reader)).expect(200);
+    assert.equal(searched.body.data[0].id, ctx.sharedFile.id);
+  });
+
+  test("search filters by type, subject and semester", async () => {
+    const search = (extra) => api.get("/api/search").query({ q: "widget", ...extra }).set(auth(ctx.moderatorA));
+    const all = await search({}).expect(200);
+    assert.ok(all.body.meta.total >= 2);
+    assert.equal((await search({ fileType: "notes" }).expect(200)).body.meta.total, all.body.meta.total);
+    assert.equal((await search({ fileType: "assignment" }).expect(200)).body.meta.total, 0);
+    assert.equal((await search({ subjectId: ctx.A.subject.id }).expect(200)).body.meta.total, all.body.meta.total);
+    assert.equal((await search({ semesterId: ctx.A.subject.semesterId }).expect(200)).body.meta.total, all.body.meta.total);
+    assert.equal((await search({ semesterId: ctx.B.subject.semesterId }).expect(200)).body.meta.total, 0);
+    await search({ fileType: "bogus" }).expect(400);
+    const otherCollege = await search({ subjectId: ctx.B.subject.id });
+    assert.ok([403, 404].includes(otherCollege.status), `got ${otherCollege.status}`);
+  });
+
+  test("admins can work the pending queue, oldest first", async () => {
+    const res = await api.get("/api/moderation").query({ sort: "oldest" }).set(auth(ctx.admin)).expect(200);
+    const dates = res.body.data.map((file) => new Date(file.createdAt).getTime());
+    assert.deepEqual(dates, [...dates].sort((a, b) => a - b));
+  });
+});
+
+describe("moderation rules", () => {
+  const automation = require("../src/services/automation.service");
+  const makeFile = (user, data) =>
+    prisma.file.create({
+      data: {
+        title: `Rule file ${run}`,
+        fileUrl: "https://cdn.example.test/rule",
+        fileType: "notes",
+        size: 10,
+        subjectId: ctx.A.subject.id,
+        // As a real upload does, so subject filters and the subject page see it.
+        subjectCatalogId: ctx.A.subject.subjectCatalogId,
+        uploadedById: user.id,
+        status: "approved",
+        ...data,
+      },
+    });
+
+  test("old pending uploads are escalated once, never approved", async () => {
+    const old = await makeFile(ctx.reader, { status: "pending", createdAt: new Date(Date.now() - 8 * 86400000) });
+    const fresh = await makeFile(ctx.reader, { status: "pending" });
+
+    await automation.escalatePendingFiles();
+    const [oldAfter, freshAfter] = await Promise.all([old, fresh].map((file) => prisma.file.findUnique({ where: { id: file.id } })));
+    assert.equal(oldAfter.status, "pending");
+    assert.ok(oldAfter.escalatedAt);
+    assert.equal(freshAfter.escalatedAt, null);
+
+    const reminders = () => prisma.notification.count({ where: { userId: ctx.moderatorA.id, type: "moderation.escalated" } });
+    assert.equal(await reminders(), 1);
+    await automation.escalatePendingFiles();
+    assert.equal(await reminders(), 1);
+  });
+
+  test("uploaders become trusted only after enough approved uploads", async () => {
+    const steady = await createUser("steady", { collegeId: ctx.A.college.id, programId: ctx.A.program.id });
+    const rejected = await createUser("rejected", { collegeId: ctx.A.college.id, programId: ctx.A.program.id });
+    for (let index = 1; index < automation.TRUSTED_AFTER_APPROVED_UPLOADS; index += 1) {
+      await makeFile(steady, {});
+      await makeFile(rejected, {});
+    }
+    await makeFile(rejected, {});
+    await makeFile(rejected, { status: "rejected", moderatedAt: new Date() });
+
+    const privilege = async (user) => (await prisma.user.findUnique({ where: { id: user.id } })).uploadPrivilege;
+    await automation.promoteTrustedUsers();
+    assert.equal(await privilege(steady), "restricted");
+    assert.equal(await privilege(rejected), "restricted");
+
+    await makeFile(steady, {});
+    await automation.promoteTrustedUsers();
+    assert.equal(await privilege(steady), "trusted");
+    assert.equal(await privilege(rejected), "restricted");
+  });
+});
+
 describe("maintenance endpoint", () => {
   test("rejects a missing or wrong token", async () => {
     await api.post("/api/internal/maintenance").expect(401);

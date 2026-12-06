@@ -1,12 +1,13 @@
 import { ChevronRight, Home } from "lucide-react";
 import { Link } from "react-router-dom";
 
-export default function Breadcrumb({ items = [] }) {
+// home: where the first crumb points; admins pages pass their overview instead.
+export default function Breadcrumb({ items = [], home = { to: "/dashboard", label: "Dashboard" } }) {
   return (
     <nav className="mb-3 flex flex-wrap items-center gap-1 text-sm text-muted" aria-label="Breadcrumb">
-      <Link className="inline-flex items-center gap-1 hover:text-brand-700" to="/dashboard">
+      <Link className="inline-flex items-center gap-1 hover:text-brand-700" to={home.to}>
         <Home className="h-4 w-4" aria-hidden="true" />
-        Dashboard
+        {home.label}
       </Link>
       {items.map((item) => (
         <span key={item.label} className="inline-flex items-center gap-1">

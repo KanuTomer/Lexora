@@ -1,5 +1,6 @@
-import { Building2, BookOpen, CalendarRange, GraduationCap, LayoutDashboard, LogOut, ScrollText, Users } from "lucide-react";
+import { Building2, BookOpen, CalendarRange, GraduationCap, LayoutDashboard, LogOut, ScrollText, ShieldCheck, Users } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import NotificationsMenu from "../../components/NotificationsMenu.jsx";
 import ThemeSwitcher from "../../components/ThemeSwitcher.jsx";
 import Button from "../../components/ui/Button.jsx";
 import { cx } from "../../components/ui/cx.js";
@@ -12,6 +13,7 @@ const links = [
   { to: "/admin/courses", label: "Courses", icon: GraduationCap },
   { to: "/admin/semesters", label: "Semesters", icon: CalendarRange },
   { to: "/admin/subjects", label: "Subjects", icon: BookOpen },
+  { to: "/admin/moderation", label: "Moderation", icon: ShieldCheck },
   { to: "/admin/audit", label: "Audit log", icon: ScrollText },
 ];
 
@@ -45,6 +47,7 @@ export default function AdminLayout() {
           <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">Admin</span>
           <div className="ml-auto flex items-center gap-3">
             <ThemeSwitcher className="hidden sm:inline-flex" />
+            <NotificationsMenu />
             <span className="hidden text-sm text-muted md:inline">@{currentUser?.username ?? "admin"}</span>
             <Button variant="secondary" size="sm" onClick={handleLogout}>
               <LogOut className="h-4 w-4" aria-hidden="true" />

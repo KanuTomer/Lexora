@@ -1,6 +1,7 @@
 import { Download, ExternalLink, Flag, MessageSquare, Pencil, Star, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import FileThumbnail from "./FileThumbnail.jsx";
+import Highlight from "../Highlight.jsx";
 import { formatBytes, formatDate, formatRating } from "./fileUtils.js";
 import Badge, { FileTypeBadge } from "../ui/Badge.jsx";
 import { IconButton } from "../ui/Button.jsx";
@@ -17,6 +18,7 @@ export default function FileRow({
   onReport,
   onEdit,
   onDelete,
+  highlight,
 }) {
   const ownerName = file.uploadedBy?.name || file.uploadedBy?.username || "User";
   const meta = [formatDate(file.updatedAt), formatBytes(file.size)].filter(Boolean);
@@ -30,7 +32,7 @@ export default function FileRow({
         <IconButton
           label={isBookmarked ? "Remove bookmark" : "Bookmark"}
           aria-pressed={isBookmarked}
-          className={isBookmarked ? "text-amber-500 hover:text-amber-600" : undefined}
+          className={isBookmarked ? "text-amber-600 hover:text-amber-700" : undefined}
           onClick={() => onToggleBookmark(file)}
         >
           <Star className="h-4 w-4" fill={isBookmarked ? "currentColor" : "none"} aria-hidden="true" />
@@ -71,7 +73,7 @@ export default function FileRow({
           type="button"
           onClick={() => onPreview(file)}
         >
-          {file.title}
+          {highlight ? <Highlight text={file.title} query={highlight} /> : file.title}
         </button>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <FileTypeBadge type={file.fileType} />
@@ -101,7 +103,7 @@ export default function FileRow({
           </span>
           {file.ratingCount ? (
             <span className="inline-flex items-center gap-1 before:mr-1 before:content-['·']" title={`Rated ${formatRating(file)} by ${file.ratingCount}`}>
-              <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden="true" />
+              <Star className="h-3 w-3 fill-amber-400 text-amber-600" aria-hidden="true" />
               {formatRating(file)}
             </span>
           ) : null}

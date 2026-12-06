@@ -53,6 +53,7 @@ model User {
   ratings         Rating[]
   comments        Comment[]
   notifications   Notification[]
+  downloadLog     FileDownload[]
   emailVerifiedAt DateTime?
   lastActiveAt    DateTime?
   deletedAt       DateTime?
@@ -185,6 +186,7 @@ model File {
   reports          Report[]
   ratings          Rating[]
   comments         Comment[]
+  downloadLog      FileDownload[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   downloads        Int             @default(0)
@@ -193,6 +195,10 @@ model File {
   ratingCount      Int             @default(0)
   ratingTotal      Int             @default(0)
   commentsCount    Int             @default(0)
+  // ratingTotal / ratingCount, kept with the totals so lists can sort by rating.
+  ratingAverage    Float           @default(0)
+  // Set when a pending upload has waited long enough that moderators were reminded.
+  escalatedAt      DateTime?
 
   @@index([subjectId, fileType])
   @@index([subjectCatalogId, fileType])
@@ -315,4 +321,19 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@map("notifications")
+}
+
+// One row per user, file and IST day, so re-opening a file the same day doesn't count
+// as another download. Rows older than a week are pruned by maintenance.
+model FileDownload {
+  fileId    String
+  userId    String
+  day       DateTime @db.Date
+  createdAt DateTime @default(now())
+  file      File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, userId, day])
+  @@index([day])
+  @@map("file_downloads")
 }

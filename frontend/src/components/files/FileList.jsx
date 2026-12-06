@@ -18,6 +18,7 @@ export default function FileList({
   emptyAction,
   pagination,
   variant = "dashboard",
+  highlight,
 }) {
   const { currentUser } = useAuth();
   const { toast, confirm } = useFeedback();
@@ -105,6 +106,7 @@ export default function FileList({
             onReport={setReportingFile}
             onEdit={setEditingFile}
             onDelete={handleDelete}
+            highlight={highlight}
           />
         ))}
       </ul>

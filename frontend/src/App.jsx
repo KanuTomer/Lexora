@@ -57,6 +57,7 @@ export default function App() {
         <Route path="semesters" element={<AdminSemesters />} />
         <Route path="subjects" element={<AdminSubjects />} />
         <Route path="audit" element={<AdminAudit />} />
+        <Route path="moderation" element={<ModerationPanel />} />
       </Route>
       <Route element={<AppLayout />}>
         <Route

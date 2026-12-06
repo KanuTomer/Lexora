@@ -2,6 +2,7 @@ const userRepository = require("../repositories/user.repository");
 const { destroyAsset, uploadBuffer } = require("./cloudinary.service");
 const { validateUsername } = require("../utils/username");
 const { createHttpError } = require("../utils/http");
+const { AVATAR_FORMATS_LABEL, isAcceptedAvatar } = require("../utils/fileFormats");
 
 async function listUsers() {
   return userRepository.findMany();
@@ -139,6 +140,9 @@ async function updateAvatar(id, file) {
 
   if (!file || !file.buffer) {
     throw createHttpError("Avatar image is required", 400);
+  }
+  if (!isAcceptedAvatar(file)) {
+    throw createHttpError(`Avatar must be a ${AVATAR_FORMATS_LABEL} image`, 400);
   }
 
   let uploadResult;

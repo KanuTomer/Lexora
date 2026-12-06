@@ -13,8 +13,8 @@ const { notify } = require("./notification.service");
 const { buildPaginationMeta, parsePagination } = require("../utils/pagination");
 
 const allowedFileTypes = new Set(["notes", "assignment", "test-paper", "syllabus"]);
-const allowedSorts = new Set(["recent", "downloads"]);
-const allowedSearchSorts = new Set(["relevance", "recent", "downloads"]);
+const allowedSorts = new Set(["recent", "oldest", "downloads", "rating"]);
+const allowedSearchSorts = new Set(["relevance", "recent", "downloads", "rating"]);
 const allowedStatuses = new Set(["pending", "approved", "rejected"]);
 
 async function validateSubject(subjectId, user) {
@@ -40,10 +40,16 @@ async function hasCatalogPlacementInScope(subjectCatalogId, user) {
   return Boolean(subject);
 }
 
+const orderings = {
+  recent: [{ createdAt: "desc" }, { id: "desc" }],
+  oldest: [{ createdAt: "asc" }, { id: "asc" }],
+  downloads: [{ downloads: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+  // Unrated files (average 0) sort last; among equal averages, more ratings win.
+  rating: [{ ratingAverage: "desc" }, { ratingCount: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+};
+
 function getOrderBy(sort) {
-  return sort === "downloads"
-    ? [{ downloads: "desc" }, { createdAt: "desc" }, { id: "desc" }]
-    : [{ createdAt: "desc" }, { id: "desc" }];
+  return orderings[sort] ?? orderings.recent;
 }
 
 function canModerate(user) {
@@ -317,9 +323,15 @@ async function getPublicFile(id, user) {
   return file;
 }
 
+// Today's date in IST as a UTC midnight, the form a DATE column round-trips.
+function istDay(now = new Date()) {
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()));
+}
+
 async function incrementDownloadCount(id, user) {
-  await getPublicFile(id, user);
-  return fileRepository.incrementDownloads(id);
+  const file = await getPublicFile(id, user);
+  return (await fileRepository.recordDownload(id, user.id, istDay())) ?? file;
 }
 
 function ensureOwner(file, userId) {
@@ -474,6 +486,27 @@ function toPrefixTsQuery(text) {
   return words.slice(0, 8).map((word) => `${word}:*`).join(" & ");
 }
 
+// Optional search filters: file type, subject and semester. A subject that shares a
+// catalog entry matches every file of that catalog subject, as on the subject page.
+async function buildSearchFilters(query, user, subjectWhere) {
+  const filters = [];
+  if (query.fileType) {
+    if (!allowedFileTypes.has(query.fileType)) {
+      throw createHttpError("Invalid file type", 400, { allowedFileTypes: Array.from(allowedFileTypes) });
+    }
+    filters.push({ fileType: query.fileType });
+  }
+  if (query.subjectId) {
+    const subject = await validateSubject(query.subjectId, user);
+    filters.push(subject.subjectCatalogId ? { subjectCatalogId: subject.subjectCatalogId } : { subjectId: subject.id });
+  }
+  if (query.semesterId) {
+    const semesterWhere = { ...subjectWhere, semesterId: query.semesterId };
+    filters.push({ OR: [{ subject: semesterWhere }, { subjectCatalog: { subjects: { some: semesterWhere } } }] });
+  }
+  return filters;
+}
+
 async function searchFiles(query, user) {
   const q = query.q?.trim();
   const { page, limit, skip, take } = parsePagination(query);
@@ -488,18 +521,17 @@ async function searchFiles(query, user) {
     };
   }
 
+  const filters = await buildSearchFilters(query, user, subjectWhere);
   const codePattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const matches = await fileRepository.rankSearchMatches(tsQuery, codePattern);
   const where = {
     id: { in: matches.map((match) => match.id) },
-    ...(Object.keys(subjectWhere).length > 0
-      ? {
-          OR: [
-            { subject: subjectWhere },
-            { subjectCatalog: { subjects: { some: subjectWhere } } },
-          ],
-        }
-      : {}),
+    AND: [
+      ...(Object.keys(subjectWhere).length > 0
+        ? [{ OR: [{ subject: subjectWhere }, { subjectCatalog: { subjects: { some: subjectWhere } } }] }]
+        : []),
+      ...filters,
+    ],
   };
 
   if (sort !== "relevance") {
@@ -531,6 +563,7 @@ module.exports = {
   getFile,
   getPublicFile,
   incrementDownloadCount,
+  istDay,
   updateFile,
   deleteFile,
   deleteFileAsModerator,

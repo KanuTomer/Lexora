@@ -16,7 +16,7 @@ async function syncRatingTotals(tx, fileId) {
   const { _count, _sum } = await tx.rating.aggregate({ where: { fileId }, _count: true, _sum: { value: true } });
   return tx.file.update({
     where: { id: fileId },
-    data: { ratingCount: _count, ratingTotal: _sum.value ?? 0 },
+    data: { ratingCount: _count, ratingTotal: _sum.value ?? 0, ratingAverage: _count > 0 ? (_sum.value ?? 0) / _count : 0 },
     select: { id: true, ratingCount: true, ratingTotal: true },
   });
 }

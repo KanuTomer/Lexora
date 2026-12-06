@@ -42,9 +42,35 @@ function isAcceptedUpload(filename, mimeType) {
   return Boolean(format && formats[format].mimeTypes.includes(mimeType));
 }
 
+// Avatars: PNG, JPEG or WebP only (no SVG, which can carry scripts), checked by content.
+const AVATAR_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const AVATAR_FORMATS_LABEL = "PNG, JPG or WebP";
+
+function startsWith(buffer, bytes, offset = 0) {
+  return buffer.length >= offset + bytes.length && bytes.every((byte, index) => buffer[offset + index] === byte);
+}
+
+function isAcceptedAvatar(file) {
+  const buffer = file?.buffer;
+  if (!buffer || !AVATAR_MIME_TYPES.has(file.mimetype)) {
+    return false;
+  }
+  const isWebp = startsWith(buffer, [0x52, 0x49, 0x46, 0x46]) && startsWith(buffer, [0x57, 0x45, 0x42, 0x50], 8); // RIFF....WEBP
+  return startsWith(buffer, PNG) || startsWith(buffer, JPEG) || isWebp;
+}
+
 function matchesSignature(format, buffer) {
   const { signature } = formats[format];
   return Boolean(buffer) && buffer.length >= signature.length && signature.every((byte, index) => buffer[index] === byte);
 }
 
-module.exports = { ALLOWED_FORMATS_LABEL, formatFromFilename, formats, isAcceptedUpload, matchesSignature };
+module.exports = {
+  ALLOWED_FORMATS_LABEL,
+  AVATAR_FORMATS_LABEL,
+  AVATAR_MIME_TYPES,
+  formatFromFilename,
+  formats,
+  isAcceptedAvatar,
+  isAcceptedUpload,
+  matchesSignature,
+};

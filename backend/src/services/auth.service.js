@@ -6,6 +6,7 @@ const { jwtSecret } = require("../config/env");
 const { uploadBuffer } = require("./cloudinary.service");
 const { validateUsername } = require("../utils/username");
 const { createHttpError } = require("../utils/http");
+const { isAcceptedAvatar } = require("../utils/fileFormats");
 const { sendVerificationEmail } = require("./account.service");
 const { isGoogleSignInEnabled, verifyGoogleIdToken } = require("../utils/googleToken");
 
@@ -84,7 +85,8 @@ async function signup(payload = {}, file = null) {
   let avatarUrl = null;
   let avatarPublicId = null;
 
-  if (file && file.buffer) {
+  // Signup never fails over the avatar: one that isn't really a PNG, JPEG or WebP is dropped.
+  if (file && file.buffer && isAcceptedAvatar(file)) {
     debugLog("[signup] before Cloudinary avatar upload", {
       mimetype: file.mimetype,
       size: file.size,

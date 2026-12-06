@@ -1,5 +1,5 @@
 const multer = require("multer");
-const { ALLOWED_FORMATS_LABEL, isAcceptedUpload } = require("../utils/fileFormats");
+const { ALLOWED_FORMATS_LABEL, AVATAR_FORMATS_LABEL, AVATAR_MIME_TYPES, isAcceptedUpload } = require("../utils/fileFormats");
 
 const storage = multer.memoryStorage();
 
@@ -27,8 +27,8 @@ const avatarUpload = multer({
     fileSize: 5 * 1024 * 1024,
   },
   fileFilter(req, file, callback) {
-    if (!file.mimetype.startsWith("image/")) {
-      const error = new Error("Avatar must be an image");
+    if (!AVATAR_MIME_TYPES.has(file.mimetype)) {
+      const error = new Error(`Avatar must be a ${AVATAR_FORMATS_LABEL} image`);
       error.statusCode = 400;
       return callback(error);
     }
@@ -43,8 +43,8 @@ const signupAvatarUpload = multer({
     fileSize: 5 * 1024 * 1024,
   },
   fileFilter(req, file, callback) {
-    if (!file.mimetype.startsWith("image/")) {
-      console.warn("[signup] Ignoring non-image avatar upload", {
+    if (!AVATAR_MIME_TYPES.has(file.mimetype)) {
+      console.warn("[signup] Ignoring avatar upload of an unsupported type", {
         mimetype: file.mimetype,
         originalname: file.originalname,
       });

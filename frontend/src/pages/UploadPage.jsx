@@ -126,7 +126,7 @@ export default function UploadPage() {
         {error || subjectError ? <Alert>{error || subjectError}</Alert> : null}
         {!isTrusted ? (
           <Alert tone="warning">
-            New uploads from your account are reviewed by a moderator before other students can see them.
+            New uploads from your account are reviewed by a moderator before other students can see them. After 3 approved uploads you can publish straight away.
           </Alert>
         ) : null}
 

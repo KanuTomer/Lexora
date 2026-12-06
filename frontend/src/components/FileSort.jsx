@@ -9,6 +9,7 @@ export default function FileSort({ value, onChange, withRelevance = false }) {
         {withRelevance ? <option value="relevance">Best match</option> : null}
         <option value="recent">Recent</option>
         <option value="downloads">Most downloaded</option>
+        <option value="rating">Highest rated</option>
       </select>
     </label>
   );
