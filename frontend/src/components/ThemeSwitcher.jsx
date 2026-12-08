@@ -8,8 +8,9 @@ const options = [
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
-// Three-way theme control: follow the system, or force light or dark.
-export default function ThemeSwitcher({ className }) {
+// Three-way theme control: follow the system, or force light or dark. compact shows
+// icons only (the labels stay for screen readers), for narrow headers.
+export default function ThemeSwitcher({ className, compact = false }) {
   const preference = useThemePreference();
 
   return (
@@ -27,7 +28,7 @@ export default function ThemeSwitcher({ className }) {
           onClick={() => setThemePreference(value)}
         >
           <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-          {label}
+          <span className={compact ? "sr-only" : undefined}>{label}</span>
         </button>
       ))}
     </div>

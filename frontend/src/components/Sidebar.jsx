@@ -136,7 +136,7 @@ export default function Sidebar({ isOpen, onClose }) {
             isOpen ? "translate-x-0" : "-translate-x-full",
           )}
           aria-label="Navigation"
-          inert={isOpen ? undefined : ""}
+          inert={!isOpen}
         >
           <div className="flex h-16 items-center justify-between border-b border-line px-4">
             <img className="h-6 dark:invert" src="/lexora.svg" alt="Lexora" />

@@ -45,13 +45,14 @@ export default function AdminLayout() {
         <div className="flex h-16 items-center gap-3 px-4 md:px-6">
           <img className="h-6 dark:invert" src="/lexora.svg" alt="Lexora" />
           <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">Admin</span>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <ThemeSwitcher compact className="sm:hidden" />
             <ThemeSwitcher className="hidden sm:inline-flex" />
             <NotificationsMenu />
             <span className="hidden text-sm text-muted md:inline">@{currentUser?.username ?? "admin"}</span>
-            <Button variant="secondary" size="sm" onClick={handleLogout}>
+            <Button variant="secondary" size="sm" onClick={handleLogout} aria-label="Log out">
               <LogOut className="h-4 w-4" aria-hidden="true" />
-              Log out
+              <span className="hidden sm:inline">Log out</span>
             </Button>
           </div>
         </div>
