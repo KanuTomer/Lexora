@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ScrollText } from "lucide-react";
+import { Download, ScrollText } from "lucide-react";
 import { useState } from "react";
-import Button from "../../components/ui/Button.jsx";
+import Button, { buttonClass } from "../../components/ui/Button.jsx";
 import { Alert } from "../../components/ui/Field.jsx";
 import { EmptyState, ListSkeleton, PageHeader } from "../../components/ui/States.jsx";
 import { getAuditActions, getAuditLogs } from "../../services/api.js";
@@ -57,7 +57,21 @@ export default function AdminAudit() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Audit log" description="Every admin, moderation and automated change, newest first. Times are in IST." />
+      <PageHeader
+        title="Audit log"
+        description="Every admin, moderation and automated change, newest first. Times are in IST."
+        actions={
+          // A plain link: the session cookie goes with it and the browser saves the file.
+          <a
+            className={buttonClass({ variant: "secondary", size: "sm" })}
+            href={`/api/admin/audit-logs/export?${new URLSearchParams(compactParams({ action, actorId }))}`}
+            download
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download CSV
+          </a>
+        }
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <SelectField label="Action" id="audit-action" value={action} onChange={changeFilter(setAction)} options={actionOptions} placeholder="All actions" />

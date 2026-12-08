@@ -39,6 +39,8 @@ model User {
   googleId        String?         @unique
   role            Role            @default(user)
   uploadPrivilege UploadPrivilege @default(restricted)
+  // Part of every session token; raising it ends every session issued before.
+  sessionVersion  Int             @default(0)
   avatarUrl       String?
   avatarPublicId  String?
   collegeId       String?

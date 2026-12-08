@@ -107,6 +107,19 @@ async function listAuditLogs(req, res) {
   res.json(await adminInsightsService.listAuditLogs(req.query));
 }
 
+async function exportAuditLogs(req, res) {
+  const { csv, truncated } = await adminInsightsService.exportAuditLogsCsv(req.query);
+  const day = adminInsightsService.istTimestamp(new Date()).slice(0, 10);
+  res.set({
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="lexora-audit-${day}.csv"`,
+    "Cache-Control": "no-store",
+    "X-Export-Truncated": String(truncated),
+  });
+  // A byte-order mark so Excel reads the file as UTF-8.
+  res.send(`\uFEFF${csv}`);
+}
+
 async function listAuditActions(req, res) {
   res.json({ data: await adminInsightsService.listAuditActions() });
 }
@@ -122,6 +135,7 @@ async function importAcademicData(req, res) {
 
 module.exports = {
   getAnalytics,
+  exportAuditLogs,
   listAuditActions,
   listAuditLogs,
   previewImport,

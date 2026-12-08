@@ -17,7 +17,7 @@ function debugLog(...args) {
 }
 
 function signToken(user) {
-  return jwt.sign({ userId: user.id, role: user.role }, jwtSecret, { expiresIn: "7d" });
+  return jwt.sign({ userId: user.id, role: user.role, sv: user.sessionVersion ?? 0 }, jwtSecret, { expiresIn: "7d" });
 }
 
 function sanitizeUser(user) {
@@ -265,5 +265,16 @@ async function googleSignIn(credential) {
   };
 }
 
-module.exports = { googleSignIn, login, signup };
+// Ends every other session of this user: the version in all their existing tokens
+// stops matching. The caller gets a fresh token so this session carries on.
+async function signOutOtherSessions(userId) {
+  const user = await prisma.user.update({
+    where: { id: userId },
+    data: { sessionVersion: { increment: 1 } },
+    select: { id: true, role: true, sessionVersion: true },
+  });
+  return { token: signToken(user) };
+}
+
+module.exports = { googleSignIn, login, signOutOtherSessions, signup };
 

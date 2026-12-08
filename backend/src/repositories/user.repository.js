@@ -48,10 +48,10 @@ async function findMany(filters = {}) {
   });
 }
 
-async function findById(id, { includeEmail = true } = {}) {
+async function findById(id, { includeEmail = true, includeSessionVersion = false } = {}) {
   return prisma.user.findUnique({
     where: { id },
-    select: includeEmail ? privateSelect : publicSelect,
+    select: { ...(includeEmail ? privateSelect : publicSelect), ...(includeSessionVersion ? { sessionVersion: true } : {}) },
   });
 }
 

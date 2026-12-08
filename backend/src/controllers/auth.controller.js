@@ -31,6 +31,12 @@ async function googleSignIn(req, res) {
   res.status(session.isNewUser ? 201 : 200).json({ data: session });
 }
 
+async function signOutOtherSessions(req, res) {
+  const session = await authService.signOutOtherSessions(req.user.id);
+  setSessionCookie(res, session.token);
+  res.json({ data: session });
+}
+
 function logout(req, res) {
   clearSessionCookie(res);
   res.status(204).send();
@@ -57,4 +63,14 @@ async function resetPassword(req, res) {
   res.json({ data: { reset: true } });
 }
 
-module.exports = { forgotPassword, googleSignIn, login, logout, resendVerification, resetPassword, signup, verifyEmail };
+module.exports = {
+  forgotPassword,
+  googleSignIn,
+  login,
+  logout,
+  resendVerification,
+  resetPassword,
+  signOutOtherSessions,
+  signup,
+  verifyEmail,
+};

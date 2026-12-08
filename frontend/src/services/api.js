@@ -51,6 +51,11 @@ export async function logout() {
   await api.post("/auth/logout");
 }
 
+// Ends every other session of this account; this browser gets a fresh session cookie.
+export async function signOutOtherSessions() {
+  await api.post("/auth/sessions/sign-out-others");
+}
+
 // legacyToken: a token stored by a build before 0.5.0. The server answers with the
 // session cookie, after which the stored token can be deleted.
 export async function getMe({ legacyToken } = {}) {

@@ -26,13 +26,16 @@ async function requireAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, jwtSecret);
-    const user = await userRepository.findById(payload.userId, { includeEmail: true });
-    if (!user || user.deletedAt) {
+    const found = await userRepository.findById(payload.userId, { includeEmail: true, includeSessionVersion: true });
+    // Tokens from before 0.8.0 carry no version and count as version 0.
+    if (!found || found.deletedAt || (payload.sv ?? 0) !== found.sessionVersion) {
       return res.status(401).json({ message: "Invalid or expired token" });
     }
+    const { sessionVersion, ...user } = found;
 
     req.user = user;
     req.authSource = source;
+    req.sessionVersion = sessionVersion;
     touchLastActive(user);
     return next();
   } catch (error) {

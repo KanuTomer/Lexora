@@ -216,6 +216,8 @@ async function updateUser(actorId, id, payload = {}) {
 
   if (Object.prototype.hasOwnProperty.call(payload, "password") && payload.password) {
     data.password = await bcrypt.hash(payload.password, 12);
+    // A password set by an admin also ends the user's existing sessions.
+    data.sessionVersion = { increment: 1 };
   }
 
   if (Object.keys(data).length === 0) {
@@ -246,7 +248,7 @@ async function updateUser(actorId, id, payload = {}) {
     action: "admin.user.updated",
     actorId,
     targetId: id,
-    metadata: { fields: Object.keys(data).filter((field) => field !== "password") },
+    metadata: { fields: Object.keys(data).filter((field) => field !== "password" && field !== "sessionVersion") },
   });
   return user;
 }

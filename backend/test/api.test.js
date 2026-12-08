@@ -75,7 +75,7 @@ const pdf = (text) => Buffer.from(`%PDF-1.4\n% ${text}\n%%EOF\n`);
 const ctx = {};
 
 function auth(user) {
-  return { Authorization: `Bearer ${jwt.sign({ userId: user.id, role: user.role }, process.env.JWT_SECRET)}` };
+  return { Authorization: `Bearer ${jwt.sign({ userId: user.id, role: user.role, sv: user.sessionVersion ?? 0 }, process.env.JWT_SECRET)}` };
 }
 
 async function createUser(name, data) {
@@ -432,12 +432,18 @@ describe("email verification and password reset", () => {
 
   test("the reset link sets a new password once", async () => {
     const token = tokenFromEmail("/reset-password");
+    const oldSession = auth(ctx.reader);
     await api.post("/api/auth/reset-password").send({ token, password: "short" }).expect(400);
     await api.post("/api/auth/reset-password").send({ token, password: "a-new-password" }).expect(200);
     await api.post("/api/auth/reset-password").send({ token, password: "another-password" }).expect(400);
 
     await api.post("/api/auth/login").send({ username: ctx.reader.username, password: "password123" }).expect(401);
     await api.post("/api/auth/login").send({ username: ctx.reader.username, password: "a-new-password" }).expect(200);
+
+    // A reset signs the account out everywhere.
+    await api.get("/api/users/me").set(oldSession).expect(401);
+    ctx.reader = await prisma.user.findUnique({ where: { id: ctx.reader.id } });
+    await api.get("/api/users/me").set(auth(ctx.reader)).expect(200);
   });
 });
 
@@ -808,6 +814,72 @@ describe("moderation rules", () => {
     await automation.promoteTrustedUsers();
     assert.equal(await privilege(steady), "trusted");
     assert.equal(await privilege(rejected), "restricted");
+  });
+});
+
+describe("session revocation", () => {
+  // Own rate-limit budget, like the Google tests: the suite already makes many auth calls.
+  const ip = { "X-Forwarded-For": "203.0.113.80" };
+  const login = (username, password = "password123") => api.post("/api/auth/login").set(ip).send({ username, password }).expect(200);
+  const me = (token) => api.get("/api/users/me").set("Authorization", `Bearer ${token}`);
+
+  test("signing out other sessions ends them and keeps this one", async () => {
+    const user = await createUser("sessions", { collegeId: ctx.A.college.id, programId: ctx.A.program.id });
+    const laptop = (await login(user.username)).body.data.token;
+    const phone = (await login(user.username)).body.data.token;
+    await me(laptop).expect(200);
+    await me(phone).expect(200);
+
+    const res = await api.post("/api/auth/sessions/sign-out-others").set(ip).set("Authorization", `Bearer ${laptop}`).expect(200);
+    const fresh = res.body.data.token;
+    assert.ok(sessionCookie(res), "a new session cookie is set");
+    await me(fresh).expect(200);
+    await me(phone).expect(401);
+    await me(laptop).expect(401);
+    await api.post("/api/auth/sessions/sign-out-others").expect(401);
+  });
+
+  test("tokens issued before 0.8.0 (no version) keep working until revoked", async () => {
+    const user = await createUser("legacy", { collegeId: ctx.A.college.id, programId: ctx.A.program.id });
+    const legacy = jwt.sign({ userId: user.id, role: user.role }, process.env.JWT_SECRET);
+    await me(legacy).expect(200);
+  });
+
+  test("a password set by an admin ends the user's sessions", async () => {
+    const user = await createUser("adminreset", { collegeId: ctx.A.college.id, programId: ctx.A.program.id });
+    const token = (await login(user.username)).body.data.token;
+    await api.patch(`/api/admin/users/${user.id}`).set(auth(ctx.admin)).send({ password: "brand-new-pass" }).expect(200);
+    await me(token).expect(401);
+    await me((await login(user.username, "brand-new-pass")).body.data.token).expect(200);
+  });
+});
+
+describe("audit log export", () => {
+  test("admins download the filtered log as CSV", async () => {
+    await prisma.auditLog.create({ data: { action: `test.csv.${run}`, actorId: ctx.admin.id, targetId: "=HYPERLINK(\"x\")", metadata: { note: "a, \"quoted\" value" } } });
+
+    const res = await api.get("/api/admin/audit-logs/export").query({ action: `test.csv.${run}` }).set(auth(ctx.admin)).expect(200);
+    assert.match(res.headers["content-type"], /^text\/csv/);
+    assert.match(res.headers["content-disposition"], /attachment; filename="lexora-audit-\d{4}-\d{2}-\d{2}\.csv"/);
+    const lines = res.text.replace(/^﻿/, "").trim().split("\r\n");
+    assert.equal(lines[0], "time_ist,time_utc,action,actor,actor_role,target_id,metadata");
+    assert.equal(lines.length, 2);
+    assert.ok(lines[1].includes(`,test.csv.${run},${ctx.admin.username},admin,`));
+    // Formula-like values are defused, and quotes are doubled.
+    assert.ok(lines[1].includes(`"'=HYPERLINK(""x"")"`));
+    assert.ok(lines[1].includes(`"{""note"":""a, \\""quoted\\"" value""}"`));
+  });
+
+  test("automation entries export with the automation actor", async () => {
+    const res = await api.get("/api/admin/audit-logs/export").query({ actorId: "automation" }).set(auth(ctx.admin)).expect(200);
+    const rows = res.text.replace(/^﻿/, "").trim().split("\r\n").slice(1);
+    assert.ok(rows.length > 0);
+    assert.ok(rows.every((row) => row.split(",")[3] === "automation"));
+  });
+
+  test("only admins can export", async () => {
+    await api.get("/api/admin/audit-logs/export").set(auth(ctx.moderatorA)).expect(403);
+    await api.get("/api/admin/audit-logs/export").expect(401);
   });
 });
 

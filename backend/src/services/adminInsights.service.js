@@ -50,12 +50,18 @@ async function previewImport(payload = {}) {
   return result;
 }
 
-async function listAuditLogs(query = {}) {
-  const { page, limit, skip, take } = parsePagination(query, { defaultLimit: 25, maxLimit: 100 });
-  const where = {
+// Shared by the list and the CSV export: action is a prefix ("moderation." or a full
+// action), actorId a user id or "automation" for entries without an actor.
+function auditWhere(query = {}) {
+  return {
     ...(query.action ? { action: { startsWith: String(query.action) } } : {}),
     ...(query.actorId === "automation" ? { actorId: null } : query.actorId ? { actorId: String(query.actorId) } : {}),
   };
+}
+
+async function listAuditLogs(query = {}) {
+  const { page, limit, skip, take } = parsePagination(query, { defaultLimit: 25, maxLimit: 100 });
+  const where = auditWhere(query);
   const [data, total] = await Promise.all([
     prisma.auditLog.findMany({
       where,
@@ -67,6 +73,49 @@ async function listAuditLogs(query = {}) {
     prisma.auditLog.count({ where }),
   ]);
   return { data, meta: buildPaginationMeta(total, page, limit) };
+}
+
+const AUDIT_EXPORT_LIMIT = 10000;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+const FORMULA_START = new Set(["=", "+", "-", "@", "\t", "\r"]);
+
+// One CSV field: quoted when needed, and prefixed with ' when a spreadsheet would
+// otherwise read it as a formula.
+function csvField(value) {
+  if (value === null || value === undefined) return "";
+  let text = typeof value === "string" ? value : JSON.stringify(value);
+  if (FORMULA_START.has(text[0])) text = `'${text}`;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function istTimestamp(date) {
+  return new Date(date.getTime() + IST_OFFSET_MS).toISOString().slice(0, 19).replace("T", " ");
+}
+
+// The filtered audit log as CSV, newest first, at most AUDIT_EXPORT_LIMIT rows.
+async function exportAuditLogsCsv(query = {}) {
+  const rows = await prisma.auditLog.findMany({
+    where: auditWhere(query),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: AUDIT_EXPORT_LIMIT,
+    include: { actor: { select: { username: true, role: true } } },
+  });
+  const header = ["time_ist", "time_utc", "action", "actor", "actor_role", "target_id", "metadata"];
+  const lines = rows.map((row) =>
+    [
+      istTimestamp(row.createdAt),
+      row.createdAt.toISOString(),
+      row.action,
+      row.actorId ? row.actor?.username ?? row.actorId : "automation",
+      row.actor?.role ?? "",
+      row.targetId,
+      row.metadata ?? "",
+    ]
+      .map(csvField)
+      .join(","),
+  );
+  return { csv: [header.join(","), ...lines].join("\r\n") + "\r\n", count: rows.length, truncated: rows.length === AUDIT_EXPORT_LIMIT };
 }
 
 async function listAuditActions() {
@@ -155,4 +204,4 @@ async function getAnalytics() {
   };
 }
 
-module.exports = { getAnalytics, listAuditActions, listAuditLogs, previewImport };
+module.exports = { exportAuditLogsCsv, getAnalytics, istTimestamp, listAuditActions, listAuditLogs, previewImport };

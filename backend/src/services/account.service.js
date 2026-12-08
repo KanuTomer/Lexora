@@ -110,7 +110,12 @@ async function resetPassword(token, password) {
     prisma.userToken.updateMany({ where: { userId: record.userId, type: "password_reset", usedAt: null }, data: { usedAt: now } }),
     prisma.user.update({
       where: { id: record.userId },
-      data: { password: await bcrypt.hash(password, 12), emailVerifiedAt: record.user.emailVerifiedAt ?? now },
+      data: {
+        password: await bcrypt.hash(password, 12),
+        emailVerifiedAt: record.user.emailVerifiedAt ?? now,
+        // Signs the account out everywhere, in case someone else had it.
+        sessionVersion: { increment: 1 },
+      },
     }),
   ]);
 }

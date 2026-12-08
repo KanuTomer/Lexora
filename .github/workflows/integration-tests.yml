@@ -1,8 +1,8 @@
 name: Integration Tests
 
 # Runs the backend suite (backend/test) against a throwaway Postgres container, so it
-# never touches the live database. The Newman smoke tests in api-tests.yml still check
-# the deployed API.
+# never touches the live database. The Newman smoke tests in api-tests.yml run against
+# a throwaway API in the same way (since 0.8.0).
 on:
   push:
     branches: [main]

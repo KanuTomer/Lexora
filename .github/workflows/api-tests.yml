@@ -1,12 +1,37 @@
 name: API Tests
 
+# Newman smoke tests against a throwaway copy of the API: a Postgres container, the
+# migrations, and the server started from this commit. Nothing touches the live
+# database (before 0.8.0 these tests signed up users on production). A last read-only
+# step checks that the deployed API answers its health check.
 on:
   push:
     branches: [main]
+  pull_request:
 
 jobs:
   test:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lexora
+          POSTGRES_PASSWORD: lexora
+          POSTGRES_DB: lexora_smoke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lexora"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://lexora:lexora@localhost:5432/lexora_smoke
+      JWT_SECRET: ci-smoke-secret
+      PORT: 4000
 
     steps:
       - name: Checkout repo
@@ -16,9 +41,40 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Prepare the database
+        working-directory: backend
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: Start the API
+        working-directory: backend
+        run: |
+          node src/server.js > ../api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            curl -fsS http://localhost:4000/health && exit 0
+            sleep 1
+          done
+          cat ../api.log
+          exit 1
 
       - name: Install Newman
         run: npm install -g newman
 
-      - name: Run tests
-        run: newman run tests/collection.json --env-var "baseUrl=https://lexora-bvpt.onrender.com/api" -r cli,json --reporter-json-export tests/newman-report.json
+      - name: Run smoke tests
+        run: newman run tests/collection.json --env-var "baseUrl=http://localhost:4000/api" -r cli,json --reporter-json-export tests/newman-report.json
+
+      - name: Show API log on failure
+        if: failure()
+        run: cat api.log
+
+      - name: Deployed API is up (read-only)
+        if: github.event_name == 'push'
+        run: curl -fsS --retry 5 --retry-delay 20 --retry-all-errors --max-time 60 https://lexora-bvpt.onrender.com/health

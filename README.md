@@ -43,13 +43,13 @@ Lexora is a study-material library for college classes. Students share notes, as
 - Management of colleges, courses, semesters, subjects and users, including role changes.
 - The moderation queues for every college.
 - Bulk import of a college's academic structure from JSON. A dry-run preview shows what would be created, renamed or left unchanged before anything is written.
-- An audit log of every admin, moderation and automated action, filterable by action and actor.
+- An audit log of every admin, moderation and automated action, filterable by action and actor, and downloadable as CSV.
 - Usage analytics: active users, sign-ups, uploads per day (in IST), downloads, top files and the busiest subjects.
 
 **Accounts and security**
 
 - Sign in with Google next to username and password. Google accounts count as verified, and a Google sign-in whose verified email matches an existing account signs into that account.
-- Sessions in an httpOnly, SameSite=Lax cookie. The frontend never sees a token.
+- Sessions in an httpOnly, SameSite=Lax cookie. The frontend never sees a token. Users can sign out every other device from their profile, and a new password (reset link or set by an admin) signs the account out everywhere.
 - Email verification and password reset through [Resend](https://resend.com). Reset links are single-use and stored only as SHA-256 hashes.
 - Tenant isolation: students only see their own college's subjects and files.
 - Identical files are stored once (content-hash deduplication). Avatars must really be PNG, JPEG or WebP (checked by content).
@@ -84,7 +84,7 @@ Express API on Render ── Prisma ──► PostgreSQL on Neon
    ├── Resend (verification and password-reset email)
    └── Google (ID-token checks for Google sign-in)
 
-GitHub Actions: API tests against production, integration tests against a throwaway
+GitHub Actions: Newman smoke tests and integration tests, each against a throwaway
 Postgres, and a daily maintenance call (stale-file flags, review reminders, trusted-uploader
 promotion, cleanup).
 ```
@@ -182,15 +182,15 @@ npm run build
 
 The integration suite covers:
 
-- authentication, Google sign-in, cookie sessions, email verification and password reset;
+- authentication, Google sign-in, cookie sessions, signing out other sessions, email verification and password reset;
 - tenant isolation;
 - the upload and moderation flow, the moderation rules, deduplication, file-format and avatar checks;
 - ratings, comments and notifications;
 - search, its filters and sorting by rating;
 - download counting;
-- import preview, the audit log, analytics and the maintenance endpoint.
+- import preview, the audit log and its CSV export, analytics and the maintenance endpoint.
 
-GitHub Actions runs it on every push to `main` and on every pull request, against a throwaway Postgres container. The Newman collection in `tests/` runs against the deployed API.
+GitHub Actions runs it on every push to `main` and on every pull request, against a throwaway Postgres container. The Newman smoke collection in `tests/` runs the same way, against an API started from the commit; afterwards CI only checks that the deployed API answers its health check. To run it yourself, start the API and run `npx newman run tests/collection.json --env-var "baseUrl=http://localhost:4000/api"`.
 
 ## Deployment
 
@@ -221,7 +221,7 @@ frontend/
     context/           auth and academic selection
     services/api.js    API client
 docs/screenshots/      images used in this README
-tests/                 Newman collection for the deployed API
+tests/                 Newman smoke collection (runs against a local API)
 ```
 
 ## Author

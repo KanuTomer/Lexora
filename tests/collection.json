@@ -1,14 +1,14 @@
 {
   "info": {
     "_postman_id": "7ed7eb1c-c22e-44d2-8ac5-7c49ca52a7f4",
-    "name": "Lexora Production API Smoke Tests",
+    "name": "Lexora API Smoke Tests",
     "description": "Critical production API smoke tests for auth, upload authorization, and admin route protection.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://lexora-bvpt.onrender.com/api"
+      "value": "http://localhost:4000/api"
     },
     {
       "key": "password",

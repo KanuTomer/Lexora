@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Camera, Pencil } from "lucide-react";
+import { Camera, LogOut, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import Avatar from "../components/Avatar.jsx";
@@ -20,7 +20,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { emptyPage, paginationProps, useFiles, usePage } from "../hooks/queries.js";
 import { useBookmarks } from "../hooks/useBookmarks.js";
 import { queryClient } from "../lib/queryClient.js";
-import { getColleges, getMe, getPrograms, getUserProfile, updateMe, uploadAvatar } from "../services/api.js";
+import { getColleges, getMe, getPrograms, getUserProfile, signOutOtherSessions, updateMe, uploadAvatar } from "../services/api.js";
 
 const statusOptions = [
   ["", "All statuses"],
@@ -131,7 +131,7 @@ export default function Profile() {
   const { id } = useParams();
   const { currentUser, setCurrentUser } = useAuth();
   const { selectedCourse } = useAcademic();
-  const { toast } = useFeedback();
+  const { confirm, toast } = useFeedback();
   const viewedUserId = id ?? currentUser?.id;
   const isOwnProfile = Boolean(currentUser?.id && viewedUserId === currentUser.id);
   const [activeView, setActiveView] = useState("uploads");
@@ -183,6 +183,21 @@ export default function Profile() {
     onError: (error) => toast(error.response?.data?.message ?? "Could not upload that photo.", { tone: "error" }),
   });
 
+  const signOutOthers = useMutation({
+    mutationFn: signOutOtherSessions,
+    onSuccess: () => toast("Signed out of every other device."),
+    onError: (error) => toast(error.response?.data?.message ?? "Could not sign out the other devices.", { tone: "error" }),
+  });
+
+  async function handleSignOutOthers() {
+    const confirmed = await confirm({
+      title: "Sign out other devices?",
+      message: "Every other browser or device signed in to your account will have to log in again. You stay signed in here.",
+      confirmLabel: "Sign out others",
+    });
+    if (confirmed) signOutOthers.mutate();
+  }
+
   if (profileQuery.isPending) {
     return (
       <div className="space-y-4">
@@ -216,7 +231,7 @@ export default function Profile() {
             <input
               className="sr-only"
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               aria-label="Change profile photo"
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -246,10 +261,16 @@ export default function Profile() {
           <p className="text-sm text-muted">Joined {formatDate(profile.createdAt)}</p>
         </div>
         {isOwnProfile ? (
-          <Button variant="secondary" className="self-start sm:self-center" onClick={() => setIsEditing(true)}>
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-            Edit profile
-          </Button>
+          <div className="flex flex-wrap gap-2 self-start sm:flex-col sm:items-stretch sm:self-center">
+            <Button variant="secondary" onClick={() => setIsEditing(true)}>
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              Edit profile
+            </Button>
+            <Button variant="ghost" disabled={signOutOthers.isPending} onClick={handleSignOutOthers}>
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out other devices
+            </Button>
+          </div>
         ) : null}
       </section>
 
